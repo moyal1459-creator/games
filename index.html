@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>שולחן המשחקים</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0d2620">
+<meta name="theme-color" content="#0c0a09">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="משחקים">
@@ -9,7 +9,7 @@
 <link rel="icon" href="icon-192.png">
 <meta name="claude:search" content="שש-בש, שחמט ודמקה בעברית. משחק מול המחשב, שניים על אותו מכשיר, או אונליין עם קוד חדר. כולל לוח חופשי כמו משחק פיזי. Backgammon, chess, checkers.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;800&family=Suez+One&family=Noto+Sans+Symbols+2&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&family=Noto+Sans+Symbols+2&display=swap">
 <style>
 /* layout: one centred column. game tabs, mode tabs, status, board, actions */
 :root{--bg:#eef1ee;--panel:#fff;--fg:#17241f;--mute:#5b6b64;--line:#cfd8d3;--accent:#0f6b5c;--on:#fff;
@@ -88,6 +88,32 @@ button.pri,button[aria-pressed="true"]{background:linear-gradient(#f0cd85,#c8953
 .die i{width:64%;height:64%;background:radial-gradient(circle at 40% 35%,#55352a,#120b08)}
 .hand{position:absolute;left:0;top:0;filter:drop-shadow(0 14px 12px rgba(0,0,0,.5))}
 @media (prefers-reduced-motion:reduce){#side{transition:none}}
+
+/* salon: black lacquer, mahogany, champagne gold, ivory */
+:root{--bg:#0c0a09;--panel:#191511;--fg:#efe6d3;--mute:#a2957c;--line:rgba(201,164,92,.34);--accent:#cfaa62;--on:#17100a;
+ --wood:#2b120b;--sqL:#e6d3ac;--sqD:#4b2116;--felt:#d8bf92;--triA:#621a1c;--triB:#1c1613;--pw:#f8f0dd;--pb:#171110;--hl:#f0cc72;
+ --f:'Assistant',system-ui,Arial,sans-serif;--title:'Frank Ruhl Libre','David Libre',serif;
+ --grain:repeating-linear-gradient(94deg,rgba(0,0,0,.13) 0 1px,transparent 1px 5px,rgba(255,214,160,.045) 5px 6px,transparent 6px 13px)}
+body{background:radial-gradient(120% 70% at 50% 0,#2a1d15,transparent 70%) fixed,var(--bg);letter-spacing:.01em}
+claude-header{border-bottom:0;padding:4px 0 14px;background:linear-gradient(90deg,transparent,var(--accent),transparent) bottom/100% 1px no-repeat}
+h1{font-weight:700;font-size:27px;letter-spacing:.04em;text-align:center;background:linear-gradient(180deg,#f8e6b4,#cfaa62 55%,#9c7631);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 small{font:500 12px var(--f);letter-spacing:.22em;color:var(--mute);-webkit-text-fill-color:var(--mute)}
+button,select,input[type=text],#code{background:linear-gradient(#211b15,#15110d);border:1px solid var(--line);border-radius:6px;padding:10px 16px}
+button{box-shadow:inset 0 1px 0 rgba(255,230,180,.07),0 3px 10px rgba(0,0,0,.45)}
+button.pri,button[aria-pressed="true"]{background:linear-gradient(180deg,#ecd393,#c39c52 55%,#a47f3a);border-color:#e9cf8e;color:var(--on);font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 18px rgba(207,170,98,.22)}
+#status{font:500 19px var(--title);background:none;border-radius:0;color:#f3e3bb;padding:8px 0;border-bottom:1px solid var(--line)}
+#actions{gap:10px;margin-top:6px}
+#side{background:var(--grain),linear-gradient(165deg,#2b140d,#140b08);border-color:var(--line);border-left:1px solid var(--accent)}
+#side h2{font:500 15px var(--title);letter-spacing:.16em;border-bottom:1px solid var(--line);padding-bottom:4px}
+.grid{border:12px solid transparent;border-radius:6px;background:var(--grain) border-box,linear-gradient(145deg,#4a2113,#1c0b06) border-box;outline:1px solid var(--accent);outline-offset:-6px}
+#board>div:not(.grid) svg{border-radius:6px}
+#board>div:not(.grid) svg,.grid{box-shadow:0 30px 60px rgba(0,0,0,.7),0 0 0 1px #6e5228,0 0 0 4px #0c0704,0 0 0 5px rgba(207,170,98,.45)}
+.sq.last{box-shadow:inset 0 0 0 99px rgba(207,170,98,.3)}
+.sq.to::after{width:24%;height:24%;background:var(--accent);box-shadow:0 0 0 2px rgba(0,0,0,.45)}
+.disc{width:80%;height:80%}
+.disc.w{box-shadow:0 3px 0 #a38f67,0 6px 8px rgba(0,0,0,.45),inset 0 0 0 2px #e9dbb8,inset 0 0 0 5px rgba(255,255,255,.35),inset 0 0 0 6px #c2a773}
+.disc.b{box-shadow:0 3px 0 #000,0 6px 8px rgba(0,0,0,.45),inset 0 0 0 2px #2d211c,inset 0 0 0 5px #120c0a,inset 0 0 0 6px #8c6d38}
+@media (max-width:420px){#app{padding-left:14px;padding-right:14px}#actions button{flex:1 1 40%}}
 </style>
 <div id="app" dir="rtl" lang="he">
  <claude-header><button id="menu" aria-controls="side">☰ תפריט</button><h1>שולחן המשחקים<small id="sub"></small></h1></claude-header>
@@ -352,9 +378,11 @@ function drawBG(){const W=560,H=500,cw=38,L=10,barX=L+6*cw,barW=36,offX=L+12*cw+
  const froms=new Set(ms.map(m=>name(m.f))),tos=new Set(ms.filter(m=>name(m.f)===sel).map(m=>name(m.t)));
  const disc=(x,y,side,r=16)=>`<circle cx="${x}" cy="${y+3}" r="${r}" fill="rgba(0,0,0,.4)"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#d${side})" stroke="${side?'#6b5d52':'#9d8f74'}" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="${r-6}" fill="none" stroke="${side?'#4a403a':'#d8ccb2'}" stroke-width="2"/>`;
  let h=`<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="לוח שש-בש"><defs><radialGradient id="d0" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#ebddbd"/><stop offset="1" stop-color="#bda676"/></radialGradient><radialGradient id="d1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#735b4e"/><stop offset=".55" stop-color="#261b17"/><stop offset="1" stop-color="#080505"/></radialGradient><pattern id="gr" width="23" height="${H}" patternUnits="userSpaceOnUse" patternTransform="rotate(6)"><path d="M3 0V${H}M11 0V${H}" stroke="#000" stroke-opacity=".2" stroke-width="2"/><path d="M17 0V${H}" stroke="#ffd9a0" stroke-opacity=".1" stroke-width="3"/></pattern></defs><rect width="${W}" height="${H}" rx="10" style="fill:var(--wood)"/><rect width="${W}" height="${H}" rx="10" fill="url(#gr)"/><rect x="${L}" y="10" width="${6*cw}" height="${H-20}" style="fill:var(--felt)"/><rect x="${barX+barW}" y="10" width="${6*cw}" height="${H-20}" style="fill:var(--felt)"/>`;
+ for(const x of[L,barX+barW])h+=`<rect x="${x-3}" y="7" width="${6*cw+6}" height="${H-14}" fill="none" stroke="#cfaa62" stroke-width="1.2"/>`;
+ h+=`<circle cx="${barX+barW/2}" cy="${H/2}" r="5" fill="#cfaa62"/>`;
  for(let pos=0;pos<24;pos++){const i=flip?23-pos:pos,top=pos>=12,k=top?pos-12:11-pos,x=colX(k),base=top?10:H-10,dir=top?1:-1,n=Math.abs(S.p[i]),side=S.p[i]>0?0:1,id=String(i);
   h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="נקודה ${i+1}: ${n?n+' '+NAMES[side]:'ריקה'}">`;
-  h+=`<polygon points="${x+2},${base} ${x+cw-2},${base} ${x+cw/2},${base+dir*190}" style="fill:var(${(k+(top?1:0))%2?'--triA':'--triB'})"/>`;
+  h+=`<polygon points="${x+2},${base} ${x+cw-2},${base} ${x+cw/2},${base+dir*190}" style="fill:var(${(k+(top?1:0))%2?'--triA':'--triB'})" stroke="#b08d4a" stroke-width="1"/>`;
   h+=`<rect x="${x}" y="${top?10:H/2+14}" width="${cw}" height="${H/2-24}" fill="transparent"/>`;
   const shown=Math.min(n,5),cx=x+cw/2;
   for(let j=0;j<shown;j++)h+=disc(cx,base+dir*(18+j*33),side);
