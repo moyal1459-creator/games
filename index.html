@@ -450,6 +450,8 @@ Check.best=function(s,level,o){if(level<3)return checkEasy.call(this,s,level,o);
 let UI={game:'bg',mode:'ai',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true};
 let anim=0,seenRoll=null,audio=null;
 let pairSel=null;
+/* chess and checkers: where the turn began, while the player has not pressed "end turn" yet */
+let pend=null;
 let S,hist=[],sel=null,aiTimer=0,promo=null;
 let net={db:undefined,me:null,code:'',unsub:null,seat:-1,joined:false,wait:false,queue:Promise.resolve(),err:''};
 const engine=g=>g==='ch'?Chess:g==='ck'?Check:BG;
@@ -459,18 +461,24 @@ const key=()=>'tbl:'+UI.game+':'+UI.mode+(UI.free&&UI.mode==='two'?':free':'');
 const isFree=()=>UI.mode==='two'&&UI.free;
 
 function fresh(){const s=engine(UI.game).init();s.r=0;return s}
-function load(){clearTimeout(aiTimer);sel=null;promo=null;hist=[];stopThrow();S=(UI.mode!=='net'&&store.get(key()))||fresh();seenRoll=S.roll;render();maybeAI()}
+function load(){clearTimeout(aiTimer);pend=null;sel=null;promo=null;hist=[];stopThrow();S=(UI.mode!=='net'&&store.get(key()))||fresh();seenRoll=S.roll;render();maybeAI()}
 function save(){if(UI.mode==='net'){push()}else{store.set(key(),S);store.set('tbl:ui',UI)}}
 function commit(n,record=true){if(record){hist.push(S);if(hist.length>200)hist.shift()}n.r=(S.r||0)+1;S=n;save();render();maybeAI()}
 
-function myTurn(){if(S.over)return false;
+/* a move stays on this device only until the turn is ended */
+function move(n){if(!pend)pend=S;n.r=S.r;S=n;render()}
+const turnDone=()=>!!pend&&(S.turn!==pend.turn||!!S.over);
+function endTurn(){if(!turnDone())return;const n=S;S=pend;pend=null;sel=null;commit(n)}
+function takeBack(){if(!pend)return;S=pend;pend=null;sel=null;promo=null;render()}
+
+function myTurn(){if(S.over||turnDone())return false;
  if(isFree())return true;
  if(UI.mode==='ai')return S.turn===UI.human||(UI.game==='bg'&&S.start);
  if(UI.mode==='net')return net.joined&&!net.wait&&(S.turn===net.seat||(UI.game==='bg'&&S.start&&net.seat===0));
  return true}
 function flipped(){const base=UI.mode==='ai'?UI.human===1:UI.mode==='net'?net.seat===1:false;return base!==UI.flip}
 
-function maybeAI(){clearTimeout(aiTimer);if(UI.mode!=='ai'||S.over||S.turn===UI.human||(UI.game==='bg'&&S.start))return;
+function maybeAI(){clearTimeout(aiTimer);if(pend||UI.mode!=='ai'||S.over||S.turn===UI.human||(UI.game==='bg'&&S.start))return;
  aiTimer=setTimeout(()=>{
   if(anim)return maybeAI();
   if(UI.game==='ch')commit(Chess.play(S,Chess.best(S,UI.level)),false);
@@ -485,7 +493,7 @@ function tapSquare(i){if(!myTurn()||promo)return;
  const E=engine(UI.game),ms=UI.game==='ck'?E.legal(S,ckOpts()):E.legal(S);
  const from=UI.game==='ck'&&S.chain>=0?S.chain:sel;
  const hit=ms.filter(m=>m.f===from&&m.t===i);
- if(hit.length){sel=null;if(hit[0].pr){promo=hit;return render()}return commit(UI.game==='ck'?Check.play(S,hit[0],ckOpts()):Chess.play(S,hit[0]))}
+ if(hit.length){sel=null;if(hit[0].pr){promo=hit;return render()}return move(UI.game==='ck'?Check.play(S,hit[0],ckOpts()):Chess.play(S,hit[0]))}
  sel=ms.some(m=>m.f===i)?i:null;render()}
 
 /* backgammon targets: board index 0..23, 'bar0','bar1','off0','off1' */
@@ -611,9 +619,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)});
 $('main').addEventListener('click',()=>drawer(false));
 
 function check(text,k){const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.id='o-'+k;i.checked=UI[k];
- i.onchange=()=>{UI[k]=i.checked;store.set('tbl:ui',UI);sel=null;if(k==='free')load();else{if(k!=='sound'&&S.chain>=0)S.chain=-1;render()}};l.append(i,text);return l}
+ i.onchange=()=>{takeBack();UI[k]=i.checked;store.set('tbl:ui',UI);sel=null;if(k==='free')load();else{if(k!=='sound'&&S.chain>=0)S.chain=-1;render()}};l.append(i,text);return l}
 function pick(id,label,k,list){const s=document.createElement('select');s.id=id;s.setAttribute('aria-label',label);
- for(const[v,t]of list)s.add(new Option(t,v));s.value=UI[k];s.onchange=()=>{UI[k]=+s.value;store.set('tbl:ui',UI);sel=null;render();maybeAI()};return s}
+ for(const[v,t]of list)s.add(new Option(t,v));s.value=UI[k];s.onchange=()=>{takeBack();UI[k]=+s.value;store.set('tbl:ui',UI);sel=null;render();maybeAI()};return s}
 
 function render(){
  $('games').replaceChildren(...Object.entries(GAMES).map(([k,t])=>btn(t,()=>{if(UI.game===k)return;leave();UI.game=k;store.set('tbl:ui',UI);drawer(false);load()},{pressed:UI.game===k})));
@@ -648,25 +656,29 @@ function render(){
    if(pairSel===sel)st+=' · נבחרו 2 כלים';
    else if(BG.pairReach(S,sel[0]==='b'?25:S.turn?24-+sel:+sel+1).size)st+=' · עוד לחיצה: 2 כלים'}
   if(UI.game==='bg'&&S.dice.length===4)st+=' · דאבל, נשארו '+(4-S.used.length)}
+ if(turnDone())st=(S.over?S.over.t+' · ':'')+'לחץ "סיום תור"';
  if(anim)st='מנערים את הקוביות...';
  $('status').textContent=st;
 
  const a=[];
  if(!lobby&&!anim){
-  if(promo){for(const m of promo)a.push(btn(PNAME[m.pr],()=>{promo=null;commit(Chess.play(S,m))},{pri:true}));a.push(btn('ביטול',()=>{promo=null;render()}))}
+  if(promo){for(const m of promo)a.push(btn(PNAME[m.pr],()=>{promo=null;move(Chess.play(S,m))},{pri:true}));a.push(btn('ביטול',()=>{promo=null;render()}))}
   else{
    if(UI.game==='bg'){
     if(isFree())a.push(btn('זרוק קוביות',()=>{const n=BG.roll(S);n.start=false;n.turn=S.turn;commit(n)},{pri:true}));
     else if(!S.over&&myTurn()){
      if(!S.rolled)a.push(btn('זרוק קוביות',()=>commit(BG.roll(S),false),{pri:true}));
      }}
-   if(UI.mode!=='net'){
+   if(pend){
+    if(turnDone())a.push(btn('סיום תור',endTurn,{pri:true}));
+    a.push(btn('בטל מהלך',takeBack))}
+   else if(UI.mode!=='net'){
     const canUndo=hist.length&&!(UI.mode==='ai'&&UI.game!=='bg'&&S.turn!==UI.human)&&!(UI.mode==='ai'&&UI.game==='bg'&&S.turn!==UI.human);
     a.push(btn('בטל מהלך',()=>{clearTimeout(aiTimer);sel=null;S=hist.pop();save();render();maybeAI()},{off:!canUndo}))}
    else if(UI.game==='bg'&&hist.length&&myTurn()&&S.used.length)a.push(btn('בטל מהלך',()=>{sel=null;const p=hist.pop();p.r=S.r+1;S=p;push();render()}));
    if(isFree()&&sel!==null&&UI.game!=='bg')a.push(btn('הסר כלי',()=>{const n=clone(S);n.b[sel]='';sel=null;commit(n)}));
    a.push(btn('סובב לוח',()=>{UI.flip=!UI.flip;render()}));
-   if(UI.mode!=='net'||net.seat>=0)a.push(confirmBtn('משחק חדש',()=>{clearTimeout(aiTimer);sel=null;hist=[];stopThrow();const n=fresh();n.r=(S.r||0)+1;S=n;save();render();maybeAI()}));
+   if(UI.mode!=='net'||net.seat>=0)a.push(confirmBtn('משחק חדש',()=>{clearTimeout(aiTimer);pend=null;sel=null;hist=[];stopThrow();const n=fresh();n.r=(S.r||0)+1;S=n;save();render();maybeAI()}));
  }}
  $('actions').replaceChildren(...a);
  autoEnd(lobby);
@@ -684,7 +696,7 @@ function confirmBtn(text,fn){const armed=Date.now()<armedUntil;
   armedUntil=Date.now()+3000;armTimer=setTimeout(render,3050);render()},{pri:armed})}
 
 /* ---------- online ---------- */
-function leave(){if(net.unsub)net.unsub();Object.assign(net,{unsub:null,joined:false,code:'',seat:-1,wait:false,err:''});hist=[];sel=null;stopThrow()}
+function leave(){pend=null;if(net.unsub)net.unsub();Object.assign(net,{unsub:null,joined:false,code:'',seat:-1,wait:false,err:''});hist=[];sel=null;stopThrow()}
 function renderOnline(){const el=$('online');el.hidden=UI.mode!=='net';if(el.hidden)return;
  const span=(t,c)=>{const s=document.createElement('span');s.textContent=t;if(c)s.className=c;return s};
  if(net.db===undefined)return el.replaceChildren(span('מתחבר...'));
@@ -709,7 +721,7 @@ function watch(code){if(net.unsub)net.unsub();net.code=code;
   UI.game=d.game;if(d.opts)Object.assign(UI,{force:!!d.opts.force,fly:!!d.opts.fly,back:!!d.opts.back});
   net.seat=d.p0===net.me?0:d.p1===net.me?1:-1;net.wait=!d.p1;net.joined=true;net.err='';
   if(!S)seenRoll=s.roll;
-  if(!S||s.r>S.r){if(S&&s.turn!==S.turn)hist=[];S=s;sel=null;promo=null}
+  if(!S||s.r>S.r){if(S&&s.turn!==S.turn)hist=[];S=s;pend=null;sel=null;promo=null}
   render()},fail)}
 function push(){if(!net.joined)return;const ref=net.db.doc('games/'+net.code),data={s:JSON.stringify(S),t:Date.now()};
  net.queue=net.queue.then(()=>ref.update(data)).catch(fail)}
