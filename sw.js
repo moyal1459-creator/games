@@ -1,4 +1,4 @@
-const C='tbl-v2';
+const C='tbl-v3';
 const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','icon-maskable.png'];
 const FONTS='https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&family=Noto+Sans+Symbols+2&display=swap';
 self.addEventListener('install',e=>e.waitUntil((async()=>{
