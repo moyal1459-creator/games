@@ -328,6 +328,124 @@ const BG={
   walk(s,[]);return pick}
 };
 
+/* ---------- stronger computer player ---------- */
+/* backgammon. a side is 26 numbers in its own direction: [0]=off, 1..24, [25]=bar */
+const BGAI={
+ ROLLS:(()=>{const r=[];for(let a=1;a<=6;a++)for(let b=a;b<=6;b++)r.push([a,b,a===b?1:2]);return r})(),
+ sides(s,me){const a=Array(26).fill(0),b=Array(26).fill(0);
+  for(let d=1;d<=24;d++){a[d]=BG.cnt(s,me,d);b[d]=BG.cnt(s,1-me,d)}
+  a[0]=s.off[me];b[0]=s.off[1-me];a[25]=s.bar[me];b[25]=s.bar[1-me];return[a,b]},
+ /* every distinct position after the roll, using as many dice as the rules demand */
+ turns(me,op,a,b){const seen=new Map();let most=0,big=0;
+  const walk=(x,y,dice,used,top)=>{let moved=false,high=0;
+   if(dice.length){for(let d=24;d>0;d--)if(x[d]){high=d;break}
+    for(let k=0;k<dice.length;k++){const die=dice[k];if(k&&dice[k-1]===die)continue;
+     for(let d=x[25]?25:high;d>0;d--){if(!x[d])continue;const t=d-die;
+      if(t>0?y[25-t]>=2:!(high<=6&&!x[25]&&(t===0||d===high)))continue;
+      const n=x.slice(),o=y.slice(),to=Math.max(t,0);n[d]--;n[to]++;
+      if(to&&o[25-to]===1){o[25-to]=0;o[25]++}
+      moved=true;const rest=dice.slice();rest.splice(k,1);walk(n,o,rest,used+1,Math.max(top,die));
+      if(d===25)break}}}
+   if(moved)return;if(used<most||(used===1&&most===1&&top<big))return;
+   if(used>most||(used===1&&top>big)){seen.clear();most=used;big=top}
+   seen.set(x.join()+'|'+y.join(),[x,y])};
+  walk(me,op,a===b?[a,a,a,a]:[a,b],0,0);return[...seen.values()]},
+ /* how good is the position for the side that just moved */
+ score(x,y){
+  if(x[0]===15)return y[0]?1000:2000;
+  let myBack=0,opBack=0,myPip=0,opPip=0;
+  for(let d=1;d<=25;d++){if(x[d]){myBack=d;myPip+=d*x[d]}if(y[d]){opBack=d;opPip+=d*y[d]}}
+  if(myBack+opBack<=25){ /* pure race */
+   let v=(opPip-myPip)*1.2+(x[0]-y[0])*9;
+   for(let d=7;d<=24;d++)v-=x[d]*Math.ceil((d-6)/6)*3;
+   for(let d=1;d<=3;d++)v-=Math.max(0,x[d]-2)*1.5;
+   return v}
+  const VAL=[0,3,6,9,15,20,18,14,9,6,4,3,2,2,2,2,2,3,6,11,14,11,6,3,1];
+  let v=(opPip-myPip)*.55+x[0]*4-y[0]*4,home=0,opHome=0,run=0,prime=0;
+  for(let d=1;d<=24;d++){
+   if(x[d]>=2){v+=VAL[d];run++;if(d<=6)home++;
+    /* a prime only matters while enemy checkers are still behind it */
+    if(run>=2&&opBack>25-d)prime=Math.max(prime,run)}else run=0;
+   if(d<=6&&y[d]>=2)opHome++;
+   if(x[d]>3)v-=(x[d]-3)*(x[d]-2)*1.5}
+  v+=[0,0,3,9,20,34,48,48,48][Math.min(prime,8)];
+  /* blots: chance of being hit, times what is lost */
+  for(let d=1;d<=24;d++){if(x[d]!==1)continue;const q=25-d; /* the blot in enemy coordinates */
+   let hits=0;const open=p=>p>0&&x[25-p]<2;
+   for(const[a,b,w]of this.ROLLS){let hit=false;
+    for(let f=q+1;f<=25&&!hit;f++){if(!y[f]||(y[25]&&f!==25))continue;const g=f-q;
+     if(g===a||g===b)hit=true;
+     else if(a===b){if(g%a===0&&g/a<=4){let ok=true;for(let k=1;k<g/a;k++)if(!open(f-k*a))ok=false;hit=ok}}
+     else if(g===a+b)hit=open(f-a)||open(f-b)}
+    if(hit)hits+=w}
+   v-=hits/36*(10+(25-d)*1.1+opHome*5)}
+  if(y[25])v+=y[25]*(8+home*home*2.2);
+  if(x[25])v-=x[25]*(8+opHome*opHome*2.2);
+  return v},
+ choose(s,a,b,level){const[me,op]=this.sides(s,s.turn),all=this.turns(me,op,a,b);
+  let list=all.map(p=>({p,v:this.score(p[0],p[1])}));
+  if(level<3)for(const c of list)c.v+=Math.random()*(level===1?70:9);
+  list.sort((m,n)=>n.v-m.v);
+  if(level>=3&&list.length>1){ /* look at all 21 replies to the best candidates */
+   const t0=Date.now();let best=-Infinity,pick=list[0];
+   for(const c of list.slice(0,10)){const[x,y]=c.p;if(x[0]===15)return c.p;
+    let sum=0;for(const[d1,d2,w]of this.ROLLS){let top=-Infinity,worst=null;
+     for(const[oy,ox]of this.turns(y,x,d1,d2)){const v=this.score(oy,ox);if(v>top){top=v;worst=[ox,oy]}}
+     sum+=w*this.score(worst[0],worst[1])}
+    const v=sum/36*.7+c.v*.3;if(v>best){best=v;pick=c}
+    if(Date.now()-t0>800)break}
+   return pick.p}
+  return list[0].p}
+};
+/* the single moves that lead to the chosen position */
+BG.best=function(s,level){const free=this.free(s);if(!this.legal(s).length)return[];
+ const me=s.turn;let target;
+ if(s.used.length&&this.plan&&this.plan.roll===s.roll)target=this.plan.key;
+ else{const d=s.dice,p=BGAI.choose(s,d[0],d[d.length===4?0:1],level);target=p[0].join()+'|'+p[1].join();this.plan={roll:s.roll,key:target}}
+ const seen=new Set();
+ const find=(st,path)=>{const[a,b]=BGAI.sides(st,me),k=a.join()+'|'+b.join(),ms=this.legal(st);
+  if(!ms.length)return k===target?path:null;
+  const id=k+this.free(st).join();if(seen.has(id))return null;seen.add(id);
+  for(const m of ms){const r=find(this.play(st,m),path.concat(m));if(r)return r}
+  return null};
+ return find(s,[])||[this.legal(s)[0]]};
+
+/* chess and checkers: the hard level searches deeper for as long as time allows */
+function deepen(moves,score,maxDepth,ms){const end=Date.now()+ms;let order=moves.slice().sort(()=>Math.random()-.5);
+ for(let d=1;d<=maxDepth;d++){let best=-Infinity,pick=null;
+  try{for(const m of order){const v=score(m,d,best,d>2?end:Infinity);if(v>best){best=v;pick=m}}}
+  catch(e){if(e!=='time')throw e;return pick||order[0]}
+  order=[pick].concat(order.filter(m=>m!==pick));
+  if(Date.now()>end||Math.abs(best)>9000)break}
+ return order[0]}
+const chessEasy=Chess.best,checkEasy=Check.best;
+Chess.best=function(s,level){if(level<3)return chessEasy.call(this,s,level);
+ const V={p:1,n:3,b:3,r:5,q:9,k:0};let nodes=0,end=0;
+ const worth=(st,m)=>st.b[m.t]?10*V[st.b[m.t].toLowerCase()]-V[st.b[m.f].toLowerCase()]+10:(m.pr==='q'?80:0);
+ const search=(st,d,a,b,q)=>{if(++nodes%512===0&&Date.now()>end)throw'time';
+  if(d<=0){const stand=this.eval(st);if(stand>=b||q>5)return stand;a=Math.max(a,stand)}
+  let ms=this.pseudo(st);if(d<=0)ms=ms.filter(m=>st.b[m.t]);
+  ms.sort((x,y)=>worth(st,y)-worth(st,x));let any=false;
+  for(const m of ms){const n=this.apply(st,m);if(this.inCheck(n,st.turn))continue;any=true;
+   const v=-search(n,d-1,-b,-a,d<=0?q+1:0);if(v>=b)return v;if(v>a)a=v}
+  if(!any&&d>0)return this.inCheck(st,st.turn)?-100000-d:0;
+  return a};
+ return deepen(this.legal(s),(m,d,best,until)=>{end=until;const n=this.play(s,m);
+  if(n.over)return n.over.w<0?0:100000;
+  return -search(this.apply(s,m),d-1,-Infinity,-best,0)},7,800)};
+Check.best=function(s,level,o){if(level<3)return checkEasy.call(this,s,level,o);
+ let nodes=0,end=0;
+ const search=(st,d,a,b)=>{if(++nodes%256===0&&Date.now()>end)throw'time';
+  if(st.over)return st.over.w<0?0:(st.over.w===st.turn?1:-1)*(10000+d);
+  const ms=this.legal(st,o);if(d<=0&&(d<-8||!ms.some(m=>m.cap!==undefined)))return this.eval(st,st.turn);
+  for(const m of ms){const n=this.play(st,m,o);
+   const v=n.turn===st.turn&&!n.over?search(n,d,a,b):(n.over?(n.over.w<0?0:10000+d):-search(n,d-1,-b,-a));
+   if(v>=b)return v;if(v>a)a=v}
+  return a};
+ return deepen(this.legal(s,o),(m,d,best,until)=>{end=until;const n=this.play(s,m,o);
+  if(n.turn===s.turn&&!n.over)return search(n,d,best,Infinity);
+  return n.over?(n.over.w<0?0:10000+d):-search(n,d-1,-Infinity,-best)},14,700)};
+
 /* ---------- app state ---------- */
 let UI={game:'bg',mode:'ai',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true};
 let anim=0,seenRoll=null,audio=null;
@@ -422,18 +540,17 @@ function drawBG(){const W=560,box=$('stage'),H=box.clientWidth&&box.clientHeight
   h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="נקודה ${i+1}: ${n?n+' '+NAMES[side]:'ריקה'}">`;
   h+=`<polygon points="${x+2},${base} ${x+cw-2},${base} ${x+cw/2},${base+dir*Math.round(H*.38)}" style="fill:var(${(k+(top?1:0))%2?'--triA':'--triB'})" stroke="#b08d4a" stroke-width="1"/>`;
   h+=`<rect x="${x}" y="${top?10:H/2+14}" width="${cw}" height="${H/2-24}" fill="transparent"/>`;
-  const shown=Math.min(n,5),cx=x+cw/2;
-  for(let j=0;j<shown;j++)h+=disc(cx,base+dir*(18+j*33),side);
-  if(n>5)h+=`<text x="${cx}" y="${base+dir*(18+4*33)+6}" text-anchor="middle" font-size="17" font-weight="800" style="fill:var(${side?'--pw':'--pb'})">${n}</text>`;
-  if(sel===id)for(let j=shown-1;j>=shown-(pair?2:1);j--)h+=`<circle cx="${cx}" cy="${base+dir*(18+j*33)}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="4"/>`;
+  const shown=n,cx=x+cw/2,step=n>1?Math.min(33,(H*.44-18)/(n-1)):33;
+  for(let j=0;j<shown;j++)h+=disc(cx,base+dir*(18+j*step),side);
+  if(sel===id)for(let j=shown-1;j>=shown-(pair?2:1);j--)h+=`<circle cx="${cx}" cy="${base+dir*(18+j*step)}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="4"/>`;
   else if(sel===null&&froms.has(id))h+=`<rect x="${x+8}" y="${top?2:H-8}" width="${cw-16}" height="6" rx="3" style="fill:var(--hl)"/>`;
-  if(tos.has(id))h+=`<circle cx="${cx}" cy="${base+dir*(18+Math.min(n,4)*33)}" r="11" fill="#0f6b5c" stroke="#fff" stroke-width="2"/>`;
+  if(tos.has(id))h+=`<circle cx="${cx}" cy="${base+dir*(18+Math.min(n*step,H*.44))}" r="11" fill="#0f6b5c" stroke="#fff" stroke-width="2"/>`;
   h+=`</g>`}
- for(const side of[0,1]){const low=(side===0)!==flip; /* bar: checker waits opposite its home */
-  const y=low?H/2-90:H/2+20,id='bar'+side,n=S.bar[side],cx=barX+barW/2;
-  h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="אמצע, ${n} ${NAMES[side]}"><rect x="${barX}" y="${y}" width="${barW}" height="70" fill="transparent"/>`;
-  if(n){h+=disc(cx,y+35,side);if(n>1)h+=`<text x="${cx}" y="${y+41}" text-anchor="middle" font-size="16" font-weight="800" style="fill:var(${side?'--pw':'--pb'})">${n}</text>`;
-   if(sel===id||(sel===null&&froms.has(id)))h+=`<circle cx="${cx}" cy="${y+35}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="4"/>`}
+ for(const side of[0,1]){const low=(side===0)!==flip; /* eaten checkers lie side by side in a row across the middle */
+  const id='bar'+side,n=S.bar[side],y=H/2+(low?-50:50),step=n>1?Math.min(33,420/(n-1)):33,w=Math.max(barW,(n-1)*step+34),x0=barX+barW/2-(n-1)*step/2;
+  h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="אמצע, ${n} ${NAMES[side]}"><rect x="${barX+barW/2-w/2}" y="${y-22}" width="${w}" height="44" fill="transparent"/>`;
+  for(let j=0;j<n;j++)h+=disc(x0+j*step,y,side);
+  if(n&&(sel===id||(sel===null&&froms.has(id))))for(let j=n-1;j>=n-(sel===id&&pair?2:1);j--)h+=`<circle cx="${x0+j*step}" cy="${y}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="4"/>`;
   h+=`</g>`;
   const oy=low?H/2+10:10,oid='off'+side,ow=W-offX-8;
   h+=`<g data-p="${oid}" tabindex="0" role="button" aria-label="בחוץ, ${S.off[side]} ${NAMES[side]}"><rect x="${offX}" y="${oy}" width="${ow}" height="${H/2-20}" rx="5" fill="rgba(0,0,0,.35)" ${tos.has(oid)?'style="stroke:var(--hl)" stroke-width="4"':''}/>`;
@@ -526,7 +643,7 @@ function render(){
   if(UI.mode==='net')st+=net.seat<0?' · אתה צופה':' · אתה '+NAMES[net.seat];
   if(UI.game==='ch'&&Chess.inCheck(S,S.turn))st+=' · שח!';
   if(UI.game==='ck'&&S.chain>=0)st+=' · להמשיך לאכול';
-  if(UI.game==='bg'&&S.rolled&&!S.used.length&&!BG.legal(S).length)st+=' · אין מהלך אפשרי';
+  if(UI.game==='bg'&&S.rolled&&!S.used.length&&!BG.legal(S).length)st+=' · אין מהלך, התור עובר';
   if(UI.game==='bg'&&sel!==null&&S.dice.length===4&&!isFree()&&myTurn()){
    if(pairSel===sel)st+=' · נבחרו 2 כלים';
    else if(BG.pairReach(S,sel[0]==='b'?25:S.turn?24-+sel:+sel+1).size)st+=' · עוד לחיצה: 2 כלים'}
@@ -542,7 +659,7 @@ function render(){
     if(isFree())a.push(btn('זרוק קוביות',()=>{const n=BG.roll(S);n.start=false;n.turn=S.turn;commit(n)},{pri:true}));
     else if(!S.over&&myTurn()){
      if(!S.rolled)a.push(btn('זרוק קוביות',()=>commit(BG.roll(S),false),{pri:true}));
-     else if(!BG.legal(S).length)a.push(btn('סיים תור',()=>{sel=null;hist=[];commit(BG.end(S),false)},{pri:true}))}}
+     }}
    if(UI.mode!=='net'){
     const canUndo=hist.length&&!(UI.mode==='ai'&&UI.game!=='bg'&&S.turn!==UI.human)&&!(UI.mode==='ai'&&UI.game==='bg'&&S.turn!==UI.human);
     a.push(btn('בטל מהלך',()=>{clearTimeout(aiTimer);sel=null;S=hist.pop();save();render();maybeAI()},{off:!canUndo}))}
@@ -552,8 +669,13 @@ function render(){
    if(UI.mode!=='net'||net.seat>=0)a.push(confirmBtn('משחק חדש',()=>{clearTimeout(aiTimer);sel=null;hist=[];stopThrow();const n=fresh();n.r=(S.r||0)+1;S=n;save();render();maybeAI()}));
  }}
  $('actions').replaceChildren(...a);
+ autoEnd(lobby);
  $('msg').textContent=net.err&&UI.mode==='net'?net.err:'';
 }
+let endTimer=0;
+function autoEnd(lobby){clearTimeout(endTimer);
+ if(lobby||anim||UI.game!=='bg'||isFree()||S.over||!S.rolled||!myTurn()||BG.legal(S).length)return;
+ const was=S;endTimer=setTimeout(()=>{if(S!==was||anim)return;sel=null;hist=[];commit(BG.end(S),false)},1800)}
 function confirmBtn(text,fn){let armed=false;const b=btn(text,()=>{if(armed)return fn();armed=true;b.textContent='ללחוץ שוב לאישור';setTimeout(()=>{armed=false;b.textContent=text},2500)});return b}
 
 /* ---------- online ---------- */
