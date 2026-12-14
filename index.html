@@ -113,7 +113,24 @@ button.pri,button[aria-pressed="true"]{background:linear-gradient(180deg,#ecd393
 .disc{width:80%;height:80%}
 .disc.w{box-shadow:0 3px 0 #a38f67,0 6px 8px rgba(0,0,0,.45),inset 0 0 0 2px #e9dbb8,inset 0 0 0 5px rgba(255,255,255,.35),inset 0 0 0 6px #c2a773}
 .disc.b{box-shadow:0 3px 0 #000,0 6px 8px rgba(0,0,0,.45),inset 0 0 0 2px #2d211c,inset 0 0 0 5px #120c0a,inset 0 0 0 6px #8c6d38}
-@media (max-width:420px){#app{padding-left:14px;padding-right:14px}#actions button{flex:1 1 40%}}
+.die{z-index:2}.hand{z-index:1}
+#msg:empty{display:none}
+@media (max-width:819px){
+ body{min-height:0;overflow:hidden}
+ #app{height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));box-sizing:border-box;padding:6px 4px 8px;gap:4px}
+ claude-header{padding:0 4px 6px}
+ h1{font-size:20px}h1 small{font-size:11px}
+ claude-header button{padding:7px 12px}
+ #layout{flex:1;min-height:0;display:flex;flex-direction:column}
+ #main{flex:1;min-height:0;max-width:none;gap:6px}
+ #status{font-size:16px;padding:2px 0 6px}
+ #stage{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:center;container-type:size}
+ #board{width:100%}
+ #board>div:not(.grid) svg,.grid{box-shadow:0 0 0 1px #6e5228,0 10px 30px rgba(0,0,0,.6)}
+ .grid{box-sizing:border-box;width:min(100cqw,100cqh);margin:0 auto;border-width:6px;outline-offset:-3px}
+ #actions{margin:0;gap:6px;min-height:46px;padding:0 4px}
+ #actions button{flex:1 1 0;min-width:72px;padding:8px 4px;font-size:14px;line-height:1.2}
+}
 </style>
 <div id="app" dir="rtl" lang="he">
  <claude-header><button id="menu" aria-controls="side">☰ תפריט</button><h1>שולחן המשחקים<small id="sub"></small></h1></claude-header>
@@ -286,6 +303,17 @@ const BG={
   if(contact)for(let d=1;d<=24;d++){const c=this.cnt(s,me,d);
    if(c===1&&25-d<=back[1-me])v-=6+(25-d)*.5; if(c>=2)v+=d<=11?6:2; if(c>3)v-=(c-3)*2}
   return v},
+ /* every square one checker can reach with the dice left: destination -> list of single moves.
+    fewest dice first; among equal paths, the one that does not hit on the way */
+ reach(s,from){const out=new Map();let layer=[{st:s,at:from,path:[],hits:0}];
+  while(layer.length){const next=[];
+   for(const n of layer){if(n.path.length&&n.at===0)continue;
+    for(const m of this.legal(n.st)){if(m.f!==n.at)continue;const st=this.play(n.st,m);
+     next.push({st,at:m.t,path:n.path.concat(m),hits:n.hits+(st.bar[1-s.turn]>n.st.bar[1-s.turn]?1:0)})}}
+   next.sort((a,b)=>a.hits-b.hits||a.path[0].die-b.path[0].die);
+   for(const n of next)if(!out.has(n.at))out.set(n.at,n.path);
+   layer=next}
+  return out},
  /* all complete turns for the current roll */
  best(s,level){const seen=new Set();let best=-Infinity,pick=[];
   const walk=(st,path)=>{const ms=this.legal(st);
@@ -350,8 +378,8 @@ function tapBG(t){if(anim||(S.over&&!isFree()))return;
  if(!myTurn()||!S.rolled)return;
  const ms=BG.legal(S),me=S.turn;
  const dist=x=>x==='bar'+me?25:x==='off'+me?0:/^\d+$/.test(x)?(me?24-+x:+x+1):-1;
- if(sel!==null){const hit=ms.filter(m=>m.f===dist(sel)&&m.t===dist(t)).sort((a,b)=>a.die-b.die);
-  if(hit.length){sel=null;return commit(BG.play(S,hit[0]))}}
+ if(sel!==null){const path=BG.reach(S,dist(sel)).get(dist(t));
+  if(path){sel=null;return commit(path.reduce((st,m)=>BG.play(st,m),S))}}
  sel=ms.some(m=>m.f===dist(t))?t:null;render()}
 
 /* ---------- drawing ---------- */
@@ -371,18 +399,18 @@ function drawGrid(){const g=document.createElement('div');g.className='grid';
   el.setAttribute('aria-label',label);el.onclick=()=>tapSquare(i);g.append(el)}
  return g}
 
-function drawBG(){const W=560,H=500,cw=38,L=10,barX=L+6*cw,barW=36,offX=L+12*cw+barW+8,flip=flipped();
+function drawBG(){const W=560,box=$('stage'),H=box.clientWidth&&box.clientHeight?Math.max(500,Math.min(1150,Math.round(W*box.clientHeight/box.clientWidth))):500,cw=38,L=10,barX=L+6*cw,barW=36,offX=L+12*cw+barW+8,flip=flipped();
  const colX=k=>L+k*cw+(k>=6?barW:0);
  let ms=!anim&&!isFree()&&myTurn()?BG.legal(S):[];const me=S.turn;
  const name=d=>d===25?'bar'+me:d===0?'off'+me:String(BG.idx(me,d));
- const froms=new Set(ms.map(m=>name(m.f))),tos=new Set(ms.filter(m=>name(m.f)===sel).map(m=>name(m.t)));
+ const froms=new Set(ms.map(m=>name(m.f))),picked=ms.find(m=>name(m.f)===sel),tos=new Set(picked?[...BG.reach(S,picked.f).keys()].map(name):[]);
  const disc=(x,y,side,r=16)=>`<circle cx="${x}" cy="${y+3}" r="${r}" fill="rgba(0,0,0,.4)"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#d${side})" stroke="${side?'#6b5d52':'#9d8f74'}" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="${r-6}" fill="none" stroke="${side?'#4a403a':'#d8ccb2'}" stroke-width="2"/>`;
  let h=`<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="לוח שש-בש"><defs><radialGradient id="d0" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#ebddbd"/><stop offset="1" stop-color="#bda676"/></radialGradient><radialGradient id="d1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#735b4e"/><stop offset=".55" stop-color="#261b17"/><stop offset="1" stop-color="#080505"/></radialGradient><pattern id="gr" width="23" height="${H}" patternUnits="userSpaceOnUse" patternTransform="rotate(6)"><path d="M3 0V${H}M11 0V${H}" stroke="#000" stroke-opacity=".2" stroke-width="2"/><path d="M17 0V${H}" stroke="#ffd9a0" stroke-opacity=".1" stroke-width="3"/></pattern></defs><rect width="${W}" height="${H}" rx="10" style="fill:var(--wood)"/><rect width="${W}" height="${H}" rx="10" fill="url(#gr)"/><rect x="${L}" y="10" width="${6*cw}" height="${H-20}" style="fill:var(--felt)"/><rect x="${barX+barW}" y="10" width="${6*cw}" height="${H-20}" style="fill:var(--felt)"/>`;
  for(const x of[L,barX+barW])h+=`<rect x="${x-3}" y="7" width="${6*cw+6}" height="${H-14}" fill="none" stroke="#cfaa62" stroke-width="1.2"/>`;
  h+=`<circle cx="${barX+barW/2}" cy="${H/2}" r="5" fill="#cfaa62"/>`;
  for(let pos=0;pos<24;pos++){const i=flip?23-pos:pos,top=pos>=12,k=top?pos-12:11-pos,x=colX(k),base=top?10:H-10,dir=top?1:-1,n=Math.abs(S.p[i]),side=S.p[i]>0?0:1,id=String(i);
   h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="נקודה ${i+1}: ${n?n+' '+NAMES[side]:'ריקה'}">`;
-  h+=`<polygon points="${x+2},${base} ${x+cw-2},${base} ${x+cw/2},${base+dir*190}" style="fill:var(${(k+(top?1:0))%2?'--triA':'--triB'})" stroke="#b08d4a" stroke-width="1"/>`;
+  h+=`<polygon points="${x+2},${base} ${x+cw-2},${base} ${x+cw/2},${base+dir*Math.round(H*.38)}" style="fill:var(${(k+(top?1:0))%2?'--triA':'--triB'})" stroke="#b08d4a" stroke-width="1"/>`;
   h+=`<rect x="${x}" y="${top?10:H/2+14}" width="${cw}" height="${H/2-24}" fill="transparent"/>`;
   const shown=Math.min(n,5),cx=x+cw/2;
   for(let j=0;j<shown;j++)h+=disc(cx,base+dir*(18+j*33),side);
@@ -545,6 +573,11 @@ function watch(code){if(net.unsub)net.unsub();net.code=code;
   render()},fail)}
 function push(){if(!net.joined)return;const ref=net.db.doc('games/'+net.code),data={s:JSON.stringify(S),t:Date.now()};
  net.queue=net.queue.then(()=>ref.update(data)).catch(fail)}
+
+/* redraw the board when the room for it changes */
+let stageSize='';
+new ResizeObserver(()=>{const b=$('stage'),k=b.clientWidth+'x'+b.clientHeight;if(k===stageSize)return;stageSize=k;
+ if(UI.game==='bg'&&!$('board').hidden&&S){if(anim)stopThrow();render()}}).observe($('stage'));
 
 /* ---------- boot ---------- */
 Object.assign(UI,store.get('tbl:ui')||{});if(!GAMES[UI.game])UI.game='bg';if(!MODES[UI.mode])UI.mode='ai';UI.flip=false;
