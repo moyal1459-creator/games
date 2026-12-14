@@ -129,7 +129,7 @@ button.pri,button[aria-pressed="true"]{background:linear-gradient(180deg,#ecd393
  #board>div:not(.grid) svg,.grid{box-shadow:0 0 0 1px #6e5228,0 10px 30px rgba(0,0,0,.6)}
  .grid{box-sizing:border-box;width:min(100cqw,100cqh);margin:0 auto;border-width:6px;outline-offset:-3px}
  #actions{margin:0;gap:6px;min-height:46px;padding:0 4px}
- #actions button{flex:1 1 0;min-width:72px;padding:8px 4px;font-size:14px;line-height:1.2}
+ #actions button{white-space:nowrap;flex:1 1 0;min-width:72px;padding:8px 4px;font-size:14px;line-height:1.2}
 }
 </style>
 <div id="app" dir="rtl" lang="he">
@@ -676,7 +676,12 @@ let endTimer=0;
 function autoEnd(lobby){clearTimeout(endTimer);
  if(lobby||anim||UI.game!=='bg'||isFree()||S.over||!S.rolled||!myTurn()||BG.legal(S).length)return;
  const was=S;endTimer=setTimeout(()=>{if(S!==was||anim)return;sel=null;hist=[];commit(BG.end(S),false)},1800)}
-function confirmBtn(text,fn){let armed=false;const b=btn(text,()=>{if(armed)return fn();armed=true;b.textContent='ללחוץ שוב לאישור';setTimeout(()=>{armed=false;b.textContent=text},2500)});return b}
+/* the "tap again" state lives outside the button, so a redraw does not forget it */
+let armedUntil=0,armTimer=0;
+function confirmBtn(text,fn){const armed=Date.now()<armedUntil;
+ return btn(armed?'בטוח? לחץ':text,()=>{clearTimeout(armTimer);
+  if(Date.now()<armedUntil){armedUntil=0;return fn()}
+  armedUntil=Date.now()+3000;armTimer=setTimeout(render,3050);render()},{pri:armed})}
 
 /* ---------- online ---------- */
 function leave(){if(net.unsub)net.unsub();Object.assign(net,{unsub:null,joined:false,code:'',seat:-1,wait:false,err:''});hist=[];sel=null;stopThrow()}
