@@ -314,6 +314,12 @@ const BG={
    for(const n of next)if(!out.has(n.at))out.set(n.at,n.path);
    layer=next}
   return out},
+ /* doubles: two checkers from the same square travel together. destination -> list of single moves */
+ pairReach(s,from){const out=new Map();if(s.dice.length!==4||(from===25?s.bar[s.turn]:this.cnt(s,s.turn,from))<2)return out;
+  let st=s,at=from,path=[];
+  while(at!==0){let to;for(let k=0;k<2;k++){const m=this.legal(st).find(x=>x.f===at);if(!m)return out;st=this.play(st,m);path=path.concat(m);to=m.t}
+   at=to;out.set(at,path)}
+  return out},
  /* all complete turns for the current roll */
  best(s,level){const seen=new Set();let best=-Infinity,pick=[];
   const walk=(st,path)=>{const ms=this.legal(st);
@@ -325,6 +331,7 @@ const BG={
 /* ---------- app state ---------- */
 let UI={game:'bg',mode:'ai',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true};
 let anim=0,seenRoll=null,audio=null;
+let pairSel=null;
 let S,hist=[],sel=null,aiTimer=0,promo=null;
 let net={db:undefined,me:null,code:'',unsub:null,seat:-1,joined:false,wait:false,queue:Promise.resolve(),err:''};
 const engine=g=>g==='ch'?Chess:g==='ck'?Check:BG;
@@ -378,7 +385,10 @@ function tapBG(t){if(anim||(S.over&&!isFree()))return;
  if(!myTurn()||!S.rolled)return;
  const ms=BG.legal(S),me=S.turn;
  const dist=x=>x==='bar'+me?25:x==='off'+me?0:/^\d+$/.test(x)?(me?24-+x:+x+1):-1;
- if(sel!==null){const path=BG.reach(S,dist(sel)).get(dist(t));
+ const pair=sel!==null&&pairSel===sel;pairSel=null;
+ if(sel!==null){
+  if(t===sel){if(pair){sel=null;return render()}if(BG.pairReach(S,dist(sel)).size){pairSel=sel;return render()}}
+  const path=(pair?BG.pairReach(S,dist(sel)):BG.reach(S,dist(sel))).get(dist(t));
   if(path){sel=null;return commit(path.reduce((st,m)=>BG.play(st,m),S))}}
  sel=ms.some(m=>m.f===dist(t))?t:null;render()}
 
@@ -403,7 +413,7 @@ function drawBG(){const W=560,box=$('stage'),H=box.clientWidth&&box.clientHeight
  const colX=k=>L+k*cw+(k>=6?barW:0);
  let ms=!anim&&!isFree()&&myTurn()?BG.legal(S):[];const me=S.turn;
  const name=d=>d===25?'bar'+me:d===0?'off'+me:String(BG.idx(me,d));
- const froms=new Set(ms.map(m=>name(m.f))),picked=ms.find(m=>name(m.f)===sel),tos=new Set(picked?[...BG.reach(S,picked.f).keys()].map(name):[]);
+ const froms=new Set(ms.map(m=>name(m.f))),picked=ms.find(m=>name(m.f)===sel),pair=sel!==null&&pairSel===sel,tos=new Set(picked?[...(pair?BG.pairReach(S,picked.f):BG.reach(S,picked.f)).keys()].map(name):[]);
  const disc=(x,y,side,r=16)=>`<circle cx="${x}" cy="${y+3}" r="${r}" fill="rgba(0,0,0,.4)"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#d${side})" stroke="${side?'#6b5d52':'#9d8f74'}" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="${r-6}" fill="none" stroke="${side?'#4a403a':'#d8ccb2'}" stroke-width="2"/>`;
  let h=`<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="לוח שש-בש"><defs><radialGradient id="d0" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#ebddbd"/><stop offset="1" stop-color="#bda676"/></radialGradient><radialGradient id="d1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#735b4e"/><stop offset=".55" stop-color="#261b17"/><stop offset="1" stop-color="#080505"/></radialGradient><pattern id="gr" width="23" height="${H}" patternUnits="userSpaceOnUse" patternTransform="rotate(6)"><path d="M3 0V${H}M11 0V${H}" stroke="#000" stroke-opacity=".2" stroke-width="2"/><path d="M17 0V${H}" stroke="#ffd9a0" stroke-opacity=".1" stroke-width="3"/></pattern></defs><rect width="${W}" height="${H}" rx="10" style="fill:var(--wood)"/><rect width="${W}" height="${H}" rx="10" fill="url(#gr)"/><rect x="${L}" y="10" width="${6*cw}" height="${H-20}" style="fill:var(--felt)"/><rect x="${barX+barW}" y="10" width="${6*cw}" height="${H-20}" style="fill:var(--felt)"/>`;
  for(const x of[L,barX+barW])h+=`<rect x="${x-3}" y="7" width="${6*cw+6}" height="${H-14}" fill="none" stroke="#cfaa62" stroke-width="1.2"/>`;
@@ -415,7 +425,7 @@ function drawBG(){const W=560,box=$('stage'),H=box.clientWidth&&box.clientHeight
   const shown=Math.min(n,5),cx=x+cw/2;
   for(let j=0;j<shown;j++)h+=disc(cx,base+dir*(18+j*33),side);
   if(n>5)h+=`<text x="${cx}" y="${base+dir*(18+4*33)+6}" text-anchor="middle" font-size="17" font-weight="800" style="fill:var(${side?'--pw':'--pb'})">${n}</text>`;
-  if(sel===id)h+=`<circle cx="${cx}" cy="${base+dir*(18+(shown-1)*33)}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="4"/>`;
+  if(sel===id)for(let j=shown-1;j>=shown-(pair?2:1);j--)h+=`<circle cx="${cx}" cy="${base+dir*(18+j*33)}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="4"/>`;
   else if(sel===null&&froms.has(id))h+=`<rect x="${x+8}" y="${top?2:H-8}" width="${cw-16}" height="6" rx="3" style="fill:var(--hl)"/>`;
   if(tos.has(id))h+=`<circle cx="${cx}" cy="${base+dir*(18+Math.min(n,4)*33)}" r="11" fill="#0f6b5c" stroke="#fff" stroke-width="2"/>`;
   h+=`</g>`}
@@ -517,6 +527,9 @@ function render(){
   if(UI.game==='ch'&&Chess.inCheck(S,S.turn))st+=' · שח!';
   if(UI.game==='ck'&&S.chain>=0)st+=' · להמשיך לאכול';
   if(UI.game==='bg'&&S.rolled&&!S.used.length&&!BG.legal(S).length)st+=' · אין מהלך אפשרי';
+  if(UI.game==='bg'&&sel!==null&&S.dice.length===4&&!isFree()&&myTurn()){
+   if(pairSel===sel)st+=' · נבחרו 2 כלים';
+   else if(BG.pairReach(S,sel[0]==='b'?25:S.turn?24-+sel:+sel+1).size)st+=' · עוד לחיצה: 2 כלים'}
   if(UI.game==='bg'&&S.dice.length===4)st+=' · דאבל, נשארו '+(4-S.used.length)}
  if(anim)st='מנערים את הקוביות...';
  $('status').textContent=st;
