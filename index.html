@@ -535,7 +535,7 @@ function drawGrid(){const g=document.createElement('div');g.className='grid';
   el.setAttribute('aria-label',label);el.onclick=()=>tapSquare(i);g.append(el)}
  return g}
 
-function drawBG(){const W=560,box=$('stage'),H=box.clientWidth&&box.clientHeight?Math.max(500,Math.min(1150,Math.round(W*box.clientHeight/box.clientWidth))):500,cw=38,L=10,barX=L+6*cw,barW=36,offX=L+12*cw+barW+8,flip=flipped();
+function drawBG(){const W=560,box=$('stage'),H=box.clientWidth&&box.clientHeight?Math.max(500,Math.min(720,Math.round(W*box.clientHeight/box.clientWidth))):500,cw=38,L=10,barX=L+6*cw,barW=36,offX=L+12*cw+barW+8,flip=flipped();
  const colX=k=>L+k*cw+(k>=6?barW:0);
  let ms=!anim&&!isFree()&&myTurn()?BG.legal(S):[];const me=S.turn;
  const name=d=>d===25?'bar'+me:d===0?'off'+me:String(BG.idx(me,d));
