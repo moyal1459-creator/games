@@ -546,11 +546,11 @@ function drawBG(){const W=560,box=$('stage'),H=box.clientWidth&&box.clientHeight
   else if(sel===null&&froms.has(id))h+=`<rect x="${x+8}" y="${top?2:H-8}" width="${cw-16}" height="6" rx="3" style="fill:var(--hl)"/>`;
   if(tos.has(id))h+=`<circle cx="${cx}" cy="${base+dir*(18+Math.min(n*step,H*.44))}" r="11" fill="#0f6b5c" stroke="#fff" stroke-width="2"/>`;
   h+=`</g>`}
- for(const side of[0,1]){const low=(side===0)!==flip; /* eaten checkers lie side by side in a row across the middle */
-  const id='bar'+side,n=S.bar[side],y=H/2+(low?-50:50),step=n>1?Math.min(33,420/(n-1)):33,w=Math.max(barW,(n-1)*step+34),x0=barX+barW/2-(n-1)*step/2;
-  h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="אמצע, ${n} ${NAMES[side]}"><rect x="${barX+barW/2-w/2}" y="${y-22}" width="${w}" height="44" fill="transparent"/>`;
-  for(let j=0;j<n;j++)h+=disc(x0+j*step,y,side);
-  if(n&&(sel===id||(sel===null&&froms.has(id))))for(let j=n-1;j>=n-(sel===id&&pair?2:1);j--)h+=`<circle cx="${x0+j*step}" cy="${y}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="4"/>`;
+ for(const side of[0,1]){const low=(side===0)!==flip; /* eaten checkers form a long column on the middle bar */
+  const id='bar'+side,n=S.bar[side],cx=barX+barW/2,dir=low?-1:1,step=n>1?Math.min(34,(H/2-60)/(n-1)):34,at=j=>H/2+dir*(30+j*step);
+  h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="אמצע, ${n} ${NAMES[side]}"><rect x="${barX}" y="${low?10:H/2+10}" width="${barW}" height="${H/2-20}" fill="transparent"/>`;
+  for(let j=0;j<n;j++)h+=disc(cx,at(j),side);
+  if(n&&(sel===id||(sel===null&&froms.has(id))))for(let j=n-1;j>=n-(sel===id&&pair?2:1);j--)h+=`<circle cx="${cx}" cy="${at(j)}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="4"/>`;
   h+=`</g>`;
   const oy=low?H/2+10:10,oid='off'+side,ow=W-offX-8;
   h+=`<g data-p="${oid}" tabindex="0" role="button" aria-label="בחוץ, ${S.off[side]} ${NAMES[side]}"><rect x="${offX}" y="${oy}" width="${ow}" height="${H/2-20}" rx="5" fill="rgba(0,0,0,.35)" ${tos.has(oid)?'style="stroke:var(--hl)" stroke-width="4"':''}/>`;
