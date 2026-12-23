@@ -153,6 +153,17 @@ button.pri,button[aria-pressed="true"]{background:linear-gradient(180deg,var(--h
 .skins button[aria-pressed="true"]{background:rgba(255,255,255,.1);border:2px solid var(--accent);color:#fff}
 .skins i{display:block;width:100%;height:38px;border-radius:5px;position:relative;border:4px solid var(--c1);box-sizing:border-box;background:linear-gradient(90deg,var(--c2) 25%,var(--c3) 0 50%,var(--c2) 0 75%,var(--c3) 0);box-shadow:0 0 0 1px var(--c4)}
 .skins i::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;left:calc(50% - 9px);top:6px;background:var(--c4);box-shadow:0 3px 5px rgba(0,0,0,.6),inset 0 0 0 3px rgba(255,255,255,.3)}
+/* pieces: each skin has its own materials */
+:root[data-skin=emerald]{--w1:#fff6cf;--w2:#e8c46a;--w3:#a47c2c;--pw:#ecc96f;--k1:#4d6a5c;--k2:#10231b;--k3:#020806;--pb:#0d1a14}
+:root[data-skin=royal]{--w1:#fff;--w2:#cdd6e6;--w3:#7f8ca6;--pw:#d5ddec;--pb:#0d1538}
+:root[data-skin=velvet]{--w1:#fff3d8;--w2:#ecd09a;--w3:#b08a4a;--pw:#f0d7a4;--k1:#6a3846;--k2:#1c070d;--k3:#050102;--pb:#17060b}
+:root[data-skin=onyx]{--w1:#ffeae2;--w2:#e8ac96;--w3:#9c604c;--pw:#ecb5a0}
+.pc.w,.pc.b{-webkit-background-clip:text;background-clip:text;color:transparent}
+.pc.w{background-image:linear-gradient(170deg,var(--w1) 20%,var(--pw) 55%,var(--w3))}
+.pc.b{background-image:linear-gradient(170deg,var(--k1),var(--pb) 50%,var(--k3))}
+#bar{position:relative;min-height:38px;display:flex;flex-direction:column;justify-content:center}
+#bar #status{padding-inline:76px}
+#clock{position:absolute;left:4px;top:50%;transform:translateY(-50%);direction:ltr;font:600 13px var(--f);font-variant-numeric:tabular-nums;color:var(--accent);border:1px solid var(--line);border-radius:99px;padding:3px 9px;background:rgba(0,0,0,.35)}
 </style>
 <div id="app" dir="rtl" lang="he">
  <claude-header><button id="menu" aria-controls="side">☰ תפריט</button><h1><bdi dir="ltr">3 win 1</bdi><small id="sub"></small></h1></claude-header>
@@ -161,12 +172,12 @@ button.pri,button[aria-pressed="true"]{background:linear-gradient(180deg,var(--h
    <button id="close">✕ סגירה</button>
    <h2>משחק</h2><div class="tabs" id="games"></div>
    <h2>מצב</h2><div class="tabs" id="modes"></div>
-   <h2>סקין</h2><div class="skins" id="skins"></div>
+   <h2 id="skinTitle">סקין</h2><div class="skins" id="skins"></div>
    <h2>הגדרות</h2><div class="row" id="opts"></div>
   </aside>
   <div id="main">
    <div id="online" class="row center" hidden></div>
-   <div id="status" role="status"></div>
+   <div id="bar"><div id="status" role="status"></div><div id="clock" role="timer" aria-label="זמן משחק"></div></div>
    <div id="stage"><div id="board"></div><div id="fx" aria-live="polite"></div></div>
    <div class="row center" id="actions"></div>
    <div id="msg"></div>
@@ -474,9 +485,10 @@ Check.best=function(s,level,o){if(level<3)return checkEasy.call(this,s,level,o);
 const SKINS={salon:['מהגוני וזהב','#3a190f','#e6d3ac','#4b2116','#cfaa62'],emerald:['אזמרגד','#5a3619','#e8d9ae','#1f5a43','#d4ac5c'],
  royal:['ספיר וכסף','#1b2750','#d6dded','#2c3d6e','#c3cede'],marble:['שיש לבן','#d9d5cc','#f1eee7','#59606a','#cdb077'],
  velvet:['קטיפה בורדו','#3f101d','#efd9c4','#6e1c30','#dcae62'],onyx:['אוניקס ורוז','#141111','#cbb3ab','#242020','#d99c84']};
-function applySkin(){if(!SKINS[UI.skin])UI.skin='salon';document.documentElement.dataset.skin=UI.skin;
+const skinOf=()=>{const k=(UI.skins||{})[UI.game]||UI.skin;return SKINS[k]?k:'salon'};
+function applySkin(){const now=skinOf();document.documentElement.dataset.skin=now;$('skinTitle').textContent='סקין ל'+GAMES[UI.game];
  document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
- $('skins').replaceChildren(...Object.entries(SKINS).map(([k,[name,...c]])=>{const b=btn('',()=>{UI.skin=k;store.set('tbl:ui',UI);applySkin()},{pressed:UI.skin===k}),i=document.createElement('i');
+ $('skins').replaceChildren(...Object.entries(SKINS).map(([k,[name,...c]])=>{const b=btn('',()=>{UI.skins=Object.assign({},UI.skins,{[UI.game]:k});store.set('tbl:ui',UI);applySkin()},{pressed:now===k}),i=document.createElement('i');
   c.forEach((v,n)=>i.style.setProperty('--c'+(n+1),v));b.append(i,name);return b}))}
 
 /* ---------- app state ---------- */
@@ -493,13 +505,20 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){retu
 const key=()=>'tbl:'+UI.game+':'+UI.mode+(UI.free&&UI.mode==='two'?':free':'');
 const isFree=()=>UI.mode==='two'&&UI.free;
 
+/* ---------- stopwatch: play time of each game, from its first move, only while the app is on screen ---------- */
+let clock={t:0,on:false};
+const clockKey=()=>key()+':time';
+function showClock(){const t=clock.t,two=n=>String(n).padStart(2,'0'),h=Math.floor(t/3600);
+ $('clock').textContent='⏱ '+(h?h+':':'')+two(Math.floor(t/60)%60)+':'+two(t%60)}
+function setClock(t,on){clock={t,on};store.set(clockKey(),clock);showClock()}
+setInterval(()=>{if(document.hidden||!clock.on||S.over)return;setClock(clock.t+1,true)},1000);
 function fresh(){const s=engine(UI.game).init();s.r=0;return s}
-function load(){clearTimeout(aiTimer);pend=null;sel=null;promo=null;hist=[];stopThrow();S=(UI.mode!=='net'&&store.get(key()))||fresh();seenRoll=S.roll;render();maybeAI()}
+function load(){clearTimeout(aiTimer);pend=null;sel=null;promo=null;hist=[];stopThrow();S=(UI.mode!=='net'&&store.get(key()))||fresh();seenRoll=S.roll;clock=store.get(clockKey())||{t:0,on:false};render();maybeAI()}
 function save(){if(UI.mode==='net'){push()}else{store.set(key(),S);store.set('tbl:ui',UI)}}
-function commit(n,record=true,quiet=false){if(!quiet)sfx(S,n);if(record){hist.push(S);if(hist.length>200)hist.shift()}n.r=(S.r||0)+1;S=n;save();render();maybeAI()}
+function commit(n,record=true,quiet=false){clock.on=true;if(!quiet)sfx(S,n);if(record){hist.push(S);if(hist.length>200)hist.shift()}n.r=(S.r||0)+1;S=n;save();render();maybeAI()}
 
 /* a move stays on this device only until the turn is ended */
-function move(n){sfx(S,n);if(!pend)pend=S;n.r=S.r;S=n;render()}
+function move(n){clock.on=true;sfx(S,n);if(!pend)pend=S;n.r=S.r;S=n;render()}
 const turnDone=()=>!!pend&&(S.turn!==pend.turn||!!S.over);
 function endTurn(){if(!turnDone())return;const n=S;S=pend;pend=null;sel=null;commit(n,true,true)}
 function takeBack(){if(!pend)return;S=pend;pend=null;sel=null;promo=null;render()}
@@ -684,6 +703,7 @@ function pick(id,label,k,list){const s=document.createElement('select');s.id=id;
  for(const[v,t]of list)s.add(new Option(t,v));s.value=UI[k];s.onchange=()=>{takeBack();UI[k]=+s.value;store.set('tbl:ui',UI);sel=null;render();maybeAI()};return s}
 
 function render(){
+ applySkin();showClock();
  $('games').replaceChildren(...Object.entries(GAMES).map(([k,t])=>btn(t,()=>{if(UI.game===k)return;leave();UI.game=k;store.set('tbl:ui',UI);drawer(false);load()},{pressed:UI.game===k})));
  $('modes').replaceChildren(...Object.entries(MODES).map(([k,t])=>btn(t,()=>{if(UI.mode===k)return;leave();UI.mode=k;UI.flip=false;store.set('tbl:ui',UI);drawer(false);load()},{pressed:UI.mode===k})));
  const o=[];
@@ -738,7 +758,7 @@ function render(){
    else if(UI.game==='bg'&&hist.length&&myTurn()&&S.used.length)a.push(btn('בטל מהלך',()=>{sel=null;const p=hist.pop();p.r=S.r+1;S=p;push();render()}));
    if(isFree()&&sel!==null&&UI.game!=='bg')a.push(btn('הסר כלי',()=>{const n=clone(S);n.b[sel]='';sel=null;commit(n)}));
    a.push(btn('סובב לוח',()=>{UI.flip=!UI.flip;render()}));
-   if(UI.mode!=='net'||net.seat>=0)a.push(confirmBtn('משחק חדש',()=>{clearTimeout(aiTimer);pend=null;sel=null;hist=[];stopThrow();const n=fresh();n.r=(S.r||0)+1;S=n;save();render();maybeAI()}));
+   if(UI.mode!=='net'||net.seat>=0)a.push(confirmBtn('משחק חדש',()=>{clearTimeout(aiTimer);pend=null;sel=null;hist=[];stopThrow();setClock(0,false);const n=fresh();n.r=(S.r||0)+1;S=n;save();render();maybeAI()}));
  }}
  $('actions').replaceChildren(...a);
  autoEnd(lobby);
@@ -793,7 +813,6 @@ new ResizeObserver(()=>{const b=$('stage'),k=b.clientWidth+'x'+b.clientHeight;if
 
 /* ---------- boot ---------- */
 Object.assign(UI,store.get('tbl:ui')||{});if(!GAMES[UI.game])UI.game='bg';if(!MODES[UI.mode])UI.mode='ai';UI.flip=false;
-applySkin();
 load();
 (async()=>{try{if(!window.claude){net.db=null}else{const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);net.me=user?await user.id():null;net.db=db}}catch(e){net.db=null}
  if(UI.mode==='net')render()})();
