@@ -131,6 +131,23 @@ button.pri,button[aria-pressed="true"]{background:linear-gradient(180deg,#ecd393
  #actions{margin:0;gap:6px;min-height:46px;padding:0 4px}
  #actions button{white-space:nowrap;flex:1 1 0;min-width:72px;padding:8px 4px;font-size:14px;line-height:1.2}
 }
+/* skins: salon (default, above) plus four more. each one only swaps tokens */
+:root{--fr1:#4a2113;--fr2:#1c0b06;--w1:#fff;--w2:#ebddbd;--w3:#bda676;--b1:#735b4e;--b2:#261b17;--b3:#080505;--ring:#8c6d38}
+:root[data-skin=emerald]{--bg:#06110d;--panel:#10201a;--accent:#d4b466;--line:rgba(212,180,102,.34);--wood:#3b2410;--fr1:#5b3a1c;--fr2:#241405;--felt:#1f5c45;--triA:#d8c59a;--triB:#0c2a20;--sqL:#e8e0c4;--sqD:#1f5c45;--hl:#ffd75e}
+:root[data-skin=royal]{--bg:#070b16;--panel:#111a2e;--accent:#b9c6dc;--line:rgba(185,198,220,.32);--wood:#0f1c3a;--fr1:#24386a;--fr2:#0a1228;--felt:#c9cfdd;--triA:#1c2f63;--triB:#6d7a99;--sqL:#dfe3ee;--sqD:#27407a;--b1:#5a72b0;--b2:#152552;--b3:#050a1c;--ring:#aab8d6;--w3:#b9bfcc;--w2:#e9ecf4;--hl:#ffcf4a}
+:root[data-skin=marble]{--bg:#0d0d0f;--panel:#19191d;--accent:#d8b56a;--line:rgba(216,181,106,.34);--wood:#1b1b1f;--fr1:#3a3a42;--fr2:#0c0c0f;--felt:#e7e4dd;--triA:#3b3b42;--triB:#a8872f;--sqL:#eeebe4;--sqD:#55555f;--b1:#6c6c74;--b2:#1f1f24;--b3:#030304;--ring:#d8b56a;--w3:#c9c4b8;--w2:#f1eee7}
+:root[data-skin=ruby]{--bg:#12060a;--panel:#241016;--accent:#dcb06a;--line:rgba(220,176,106,.34);--wood:#3a0a16;--fr1:#6a1426;--fr2:#24050c;--felt:#e4cfa4;--triA:#7d1029;--triB:#201014;--sqL:#f0ddb4;--sqD:#7d1b30;--b1:#a8404f;--b2:#4a0c18;--b3:#170206;--ring:#dcb06a}
+:root:not([data-skin=salon]) body{background:radial-gradient(120% 70% at 50% 0,var(--panel),transparent 70%) fixed,var(--bg)}
+.grid,#board .grid{background:var(--grain) border-box,linear-gradient(145deg,var(--fr1),var(--fr2)) border-box}
+:root[data-skin=marble] :is(.sq,.grid){--grain:linear-gradient(115deg,transparent 30%,rgba(130,130,145,.22) 34%,transparent 39% 62%,rgba(130,130,145,.16) 64%,transparent 70%)}
+.disc.w{background:radial-gradient(circle at 35% 30%,var(--w1),var(--w2) 60%,var(--w3))}
+.disc.b{background:radial-gradient(circle at 35% 30%,var(--b1),var(--b2) 55%,var(--b3))}
+.disc.b{box-shadow:0 3px 0 #000,0 6px 8px rgba(0,0,0,.45),inset 0 0 0 2px var(--b2),inset 0 0 0 5px var(--b3),inset 0 0 0 6px var(--ring)}
+.pc.b{color:var(--b2)}
+#side .skins{display:grid;grid-template-columns:1fr;gap:6px}
+#side .skins button{display:flex;align-items:center;gap:10px}
+.sw{width:34px;height:20px;border-radius:4px;border:1px solid rgba(255,255,255,.35);flex:none}
+#clock{direction:ltr;text-align:center;font:500 14px var(--f);font-variant-numeric:tabular-nums;color:var(--accent);letter-spacing:.08em;line-height:1.2}
 </style>
 <div id="app" dir="rtl" lang="he">
  <claude-header><button id="menu" aria-controls="side">☰ תפריט</button><h1><bdi dir="ltr">3 win 1</bdi><small id="sub"></small></h1></claude-header>
@@ -139,11 +156,13 @@ button.pri,button[aria-pressed="true"]{background:linear-gradient(180deg,#ecd393
    <button id="close">✕ סגירה</button>
    <h2>משחק</h2><div class="tabs" id="games"></div>
    <h2>מצב</h2><div class="tabs" id="modes"></div>
+   <h2>עיצוב</h2><div class="skins" id="skins"></div>
    <h2>הגדרות</h2><div class="row" id="opts"></div>
   </aside>
   <div id="main">
    <div id="online" class="row center" hidden></div>
    <div id="status" role="status"></div>
+   <div id="clock" aria-label="זמן משחק"></div>
    <div id="stage"><div id="board"></div><div id="fx" aria-live="polite"></div></div>
    <div class="row center" id="actions"></div>
    <div id="msg"></div>
@@ -447,7 +466,7 @@ Check.best=function(s,level,o){if(level<3)return checkEasy.call(this,s,level,o);
   return n.over?(n.over.w<0?0:10000+d):-search(n,d-1,-Infinity,-best)},14,700)};
 
 /* ---------- app state ---------- */
-let UI={game:'bg',mode:'ai',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true};
+let UI={game:'bg',mode:'ai',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true,skin:'salon',throwAi:true};
 let anim=0,seenRoll=null,audio=null;
 let pairSel=null;
 /* chess and checkers: where the turn began, while the player has not pressed "end turn" yet */
@@ -478,9 +497,12 @@ function myTurn(){if(S.over||turnDone())return false;
  return true}
 function flipped(){const base=UI.mode==='ai'?UI.human===1:UI.mode==='net'?net.seat===1:false;return base!==UI.flip}
 
+/* backgammon against the computer: the player presses a button to throw its dice */
+const waitThrow=()=>UI.game==='bg'&&UI.mode==='ai'&&UI.throwAi&&!S.over&&!S.start&&!S.rolled&&S.turn!==UI.human;
 function maybeAI(){clearTimeout(aiTimer);if(pend||UI.mode!=='ai'||S.over||S.turn===UI.human||(UI.game==='bg'&&S.start))return;
  aiTimer=setTimeout(()=>{
   if(anim)return maybeAI();
+  if(waitThrow())return;
   if(UI.game==='ch')commit(Chess.play(S,Chess.best(S,UI.level)),false);
   else if(UI.game==='ck')commit(Check.play(S,Check.best(S,UI.level,ckOpts()),ckOpts()),false);
   else if(!S.rolled)commit(BG.roll(S),false);
@@ -541,9 +563,9 @@ function drawBG(){const W=560,box=$('stage'),H=box.clientWidth&&box.clientHeight
  const name=d=>d===25?'bar'+me:d===0?'off'+me:String(BG.idx(me,d));
  const froms=new Set(ms.map(m=>name(m.f))),picked=ms.find(m=>name(m.f)===sel),pair=sel!==null&&pairSel===sel,tos=new Set(picked?[...(pair?BG.pairReach(S,picked.f):BG.reach(S,picked.f)).keys()].map(name):[]);
  const disc=(x,y,side,r=16)=>`<circle cx="${x}" cy="${y+3}" r="${r}" fill="rgba(0,0,0,.4)"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#d${side})" stroke="${side?'#6b5d52':'#9d8f74'}" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="${r-6}" fill="none" stroke="${side?'#4a403a':'#d8ccb2'}" stroke-width="2"/>`;
- let h=`<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="לוח שש-בש"><defs><radialGradient id="d0" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#ebddbd"/><stop offset="1" stop-color="#bda676"/></radialGradient><radialGradient id="d1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#735b4e"/><stop offset=".55" stop-color="#261b17"/><stop offset="1" stop-color="#080505"/></radialGradient><pattern id="gr" width="23" height="${H}" patternUnits="userSpaceOnUse" patternTransform="rotate(6)"><path d="M3 0V${H}M11 0V${H}" stroke="#000" stroke-opacity=".2" stroke-width="2"/><path d="M17 0V${H}" stroke="#ffd9a0" stroke-opacity=".1" stroke-width="3"/></pattern></defs><rect width="${W}" height="${H}" rx="10" style="fill:var(--wood)"/><rect width="${W}" height="${H}" rx="10" fill="url(#gr)"/><rect x="${L}" y="10" width="${6*cw}" height="${H-20}" style="fill:var(--felt)"/><rect x="${barX+barW}" y="10" width="${6*cw}" height="${H-20}" style="fill:var(--felt)"/>`;
- for(const x of[L,barX+barW])h+=`<rect x="${x-3}" y="7" width="${6*cw+6}" height="${H-14}" fill="none" stroke="#cfaa62" stroke-width="1.2"/>`;
- h+=`<circle cx="${barX+barW/2}" cy="${H/2}" r="5" fill="#cfaa62"/>`;
+ let h=`<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="לוח שש-בש"><defs><radialGradient id="d0" cx=".35" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--w1)"/><stop offset=".6" style="stop-color:var(--w2)"/><stop offset="1" style="stop-color:var(--w3)"/></radialGradient><radialGradient id="d1" cx=".35" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--b1)"/><stop offset=".55" style="stop-color:var(--b2)"/><stop offset="1" style="stop-color:var(--b3)"/></radialGradient><pattern id="gr" width="23" height="${H}" patternUnits="userSpaceOnUse" patternTransform="rotate(6)"><path d="M3 0V${H}M11 0V${H}" stroke="#000" stroke-opacity=".2" stroke-width="2"/><path d="M17 0V${H}" stroke="#ffd9a0" stroke-opacity=".1" stroke-width="3"/></pattern></defs><rect width="${W}" height="${H}" rx="10" style="fill:var(--wood)"/><rect width="${W}" height="${H}" rx="10" fill="url(#gr)"/><rect x="${L}" y="10" width="${6*cw}" height="${H-20}" style="fill:var(--felt)"/><rect x="${barX+barW}" y="10" width="${6*cw}" height="${H-20}" style="fill:var(--felt)"/>`;
+ for(const x of[L,barX+barW])h+=`<rect x="${x-3}" y="7" width="${6*cw+6}" height="${H-14}" fill="none" style="stroke:var(--accent)" stroke-width="1.2"/>`;
+ h+=`<circle cx="${barX+barW/2}" cy="${H/2}" r="5" style="fill:var(--accent)"/>`;
  for(let pos=0;pos<24;pos++){const i=flip?23-pos:pos,top=pos>=12,k=top?pos-12:11-pos,x=colX(k),base=top?10:H-10,dir=top?1:-1,n=Math.abs(S.p[i]),side=S.p[i]>0?0:1,id=String(i);
   h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="נקודה ${i+1}: ${n?n+' '+NAMES[side]:'ריקה'}">`;
   h+=`<polygon points="${x+2},${base} ${x+cw-2},${base} ${x+cw/2},${base+dir*Math.round(H*.38)}" style="fill:var(${(k+(top?1:0))%2?'--triA':'--triB'})" stroke="#b08d4a" stroke-width="1"/>`;
@@ -587,10 +609,35 @@ function drawDice(show){if(anim)return;const f=$('fx');f.replaceChildren();if(!s
   if(dbl)spent=u.length>=(i+1)*2;else{const k=u.indexOf(v);spent=k>=0;if(spent)u.splice(k,1)}
   if(spent)d.style.opacity=.4;d.setAttribute('role','img');d.setAttribute('aria-label','קוביה '+v);
   place(d,spots[i].x,spots[i].y,spots[i].r,size);f.append(d)})}
-function rattle(times,gap,delay){if(!UI.sound||!audio)return;try{
- for(let i=0;i<times;i++){const t=audio.currentTime+delay+i*gap+Math.random()*.03,len=Math.floor(audio.sampleRate*.03),buf=audio.createBuffer(1,len,audio.sampleRate),a=buf.getChannelData(0);
-  for(let j=0;j<len;j++)a[j]=(Math.random()*2-1)*Math.pow(1-j/len,4);
-  const s=audio.createBufferSource(),g=audio.createGain(),f=audio.createBiquadFilter();s.buffer=buf;f.type='bandpass';f.frequency.value=1800+Math.random()*1500;g.gain.value=.5;s.connect(f).connect(g).connect(audio.destination);s.start(t)}}catch(e){}}
+/* ---------- sound: synthesised impacts (noise click + ringing body), no files, works offline ---------- */
+let bus=null,noise=null;
+function out(){if(bus)return bus;const c=audio.createDynamicsCompressor(),room=audio.createConvolver(),wet=audio.createGain(),n=Math.floor(audio.sampleRate*.22),ir=audio.createBuffer(2,n,audio.sampleRate);
+ for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}
+ room.buffer=ir;wet.gain.value=.16;bus=audio.createGain();bus.connect(c);bus.connect(room);room.connect(wet);wet.connect(c);c.connect(audio.destination);return bus}
+function ring(t,freq,dur,vol){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(out());o.start(t);o.stop(t+dur+.02)}
+function click(t,freq,q,dur,vol){if(!noise){noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ const s=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();s.buffer=noise;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f).connect(g).connect(out());s.start(t,Math.random()*.8,dur+.02)}
+const vary=x=>x*(.9+Math.random()*.2);
+/* wooden piece put down on a wooden board */
+function knock(t,v){click(t,vary(2300),1.2,.018,.9*v);ring(t,vary(190),.11,.5*v);ring(t,vary(430),.07,.28*v);ring(t,vary(1150),.03,.12*v)}
+/* die hitting wood or another die: short, bright, hard */
+function tick(t,v){click(t,vary(3600),2.5,.022,1.1*v);ring(t,vary(2100),.025,.14*v);ring(t,vary(900),.04,.12*v)}
+function play(kind){if(!UI.sound||!audio)return;try{const t=audio.currentTime+.01;
+ if(kind==='move')knock(t,.8);
+ else if(kind==='take'){knock(t,1);knock(t+.085,.6);click(t,3000,3,.03,.5)}
+ else if(kind==='win'){[523,659,784,1047].forEach((f,i)=>{ring(t+i*.13,f,.9,.16);ring(t+i*.13,f*2.01,.5,.04)})}
+ else if(kind==='check'){ring(t+.06,880,.5,.14);ring(t+.06,1320,.35,.07)}}catch(e){}}
+/* timed to the throwing hand: shaking until ~1.2s, landing at 1.6s, two bounces */
+function diceSound(){if(!UI.sound||!audio)return;try{const t=audio.currentTime;
+ for(let x=.24;x<1.2;x+=.055+Math.random()*.045){tick(t+x,.28+Math.random()*.22);if(Math.random()<.5)tick(t+x+.016,.2)}
+ for(const[x,v]of[[1.6,1],[1.64,.75],[1.75,.55],[1.8,.4],[1.9,.28],[1.93,.18]]){tick(t+x,v);if(v>.5)ring(t+x,vary(170),.09,.3*v)}}catch(e){}}
+/* play a sound when the board changes within the same game */
+let heard=null;
+function boardSound(){const bg=UI.game==='bg',k=key(),pos=JSON.stringify(bg?[S.p,S.bar,S.off]:S.b),n=bg?S.bar[0]+S.bar[1]:S.b.filter(Boolean).length,over=!!S.over,was=heard;
+ heard={k,pos,n,over,r:S.r};
+ if(!was||was.k!==k||was.pos===pos||JSON.stringify(engine(UI.game).init()[bg?'p':'b'])===JSON.stringify(S[bg?'p':'b']))return;
+ const took=bg?n>was.n:n<was.n;play(took?'take':'move');
+ if(over&&!was.over)play('win');else if(UI.game==='ch'&&Chess.inCheck(S,S.turn))play('check')}
 document.addEventListener('pointerdown',()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}});
 function stopThrow(){anim=0;$('fx').replaceChildren()}
 function startThrow(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -611,7 +658,7 @@ function startThrow(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)
  f.append(hand);hand.animate(frames,{duration:1900,fill:'forwards'});
  const spin=setInterval(()=>{if(anim!==id)return clearInterval(spin);dice.forEach(d=>face(d,1+rnd(6)))},90);
  setTimeout(()=>{clearInterval(spin);if(anim===id)dice.forEach((d,i)=>face(d,S.dice[i]))},1550);
- rattle(12,.07,.25);rattle(3,.11,1.55);
+ diceSound();
  setTimeout(()=>{if(anim!==id)return;anim=0;render()},2000)}
 function drawer(open){$('side').classList.toggle('open',open)}
 $('menu').onclick=()=>drawer(true);$('close').onclick=()=>drawer(false);
@@ -623,14 +670,27 @@ function check(text,k){const l=document.createElement('label'),i=document.create
 function pick(id,label,k,list){const s=document.createElement('select');s.id=id;s.setAttribute('aria-label',label);
  for(const[v,t]of list)s.add(new Option(t,v));s.value=UI[k];s.onchange=()=>{takeBack();UI[k]=+s.value;store.set('tbl:ui',UI);sel=null;render();maybeAI()};return s}
 
+/* ---------- skins ---------- */
+const SKINS={salon:['מהגוני','#4b2116','#e6d3ac'],emerald:['אזמרגד','#1f5c45','#e8e0c4'],royal:['כחול מלכותי','#27407a','#dfe3ee'],marble:['שיש','#55555f','#eeebe4'],ruby:['אודם','#7d1b30','#f0ddb4']};
+function drawSkins(){if(!SKINS[UI.skin])UI.skin='salon';document.documentElement.dataset.skin=UI.skin;
+ $('skins').replaceChildren(...Object.entries(SKINS).map(([k,[t,d,l]])=>{const b=btn(t,()=>{UI.skin=k;store.set('tbl:ui',UI);render()},{pressed:UI.skin===k}),s=document.createElement('span');
+  s.className='sw';s.style.background=`linear-gradient(90deg,${d} 50%,${l} 50%)`;b.prepend(s);return b}))}
+/* ---------- game clock: counts only while the game is on screen and not over ---------- */
+const clockKey=()=>'tbl:time:'+key();
+function showClock(){const t=store.get(clockKey())||0,m=Math.floor(t/60)%60,hr=Math.floor(t/3600),two=n=>String(n).padStart(2,'0');
+ $('clock').textContent='⏱ '+(hr?hr+':':'')+two(m)+':'+two(t%60)}
+setInterval(()=>{if(!S||document.hidden||S.over)return;store.set(clockKey(),(store.get(clockKey())||0)+1);showClock()},1000);
 function render(){
+ showClock();boardSound();
  $('games').replaceChildren(...Object.entries(GAMES).map(([k,t])=>btn(t,()=>{if(UI.game===k)return;leave();UI.game=k;store.set('tbl:ui',UI);drawer(false);load()},{pressed:UI.game===k})));
  $('modes').replaceChildren(...Object.entries(MODES).map(([k,t])=>btn(t,()=>{if(UI.mode===k)return;leave();UI.mode=k;UI.flip=false;store.set('tbl:ui',UI);drawer(false);load()},{pressed:UI.mode===k})));
  const o=[];
  if(UI.mode==='ai')o.push(pick('level','רמה','level',[[1,'רמה: קלה'],[2,'רמה: רגילה'],[3,'רמה: קשה']]),pick('human','הצבע שלי','human',[[0,'אני בלבן'],[1,'אני בשחור']]));
  if(UI.mode==='two')o.push(check('לוח חופשי, בלי חוקים','free'));
  if(UI.game==='ck'&&UI.mode!=='net'&&!isFree())o.push(check('חובה לאכול','force'),check('מלכה מעופפת','fly'),check('אכילה אחורה','back'));
- if(UI.game==='bg')o.push(check('צלילים','sound'));
+ if(UI.game==='bg'&&UI.mode==='ai'){const c=check('אני זורק ליריב','throwAi');c.firstChild.addEventListener('change',()=>maybeAI());o.push(c)}
+ o.push(check('צלילים','sound'));
+ drawSkins();
  $('opts').replaceChildren(...o);
  $('sub').textContent=GAMES[UI.game]+' · '+MODES[UI.mode];
  renderOnline();
@@ -655,7 +715,7 @@ function render(){
   if(UI.game==='bg'&&sel!==null&&S.dice.length===4&&!isFree()&&myTurn()){
    if(pairSel===sel)st+=' · נבחרו 2 כלים';
    else if(BG.pairReach(S,sel[0]==='b'?25:S.turn?24-+sel:+sel+1).size)st+=' · עוד לחיצה: 2 כלים'}
-  if(UI.game==='bg'&&S.dice.length===4)st+=' · דאבל, נשארו '+(4-S.used.length)}
+  if(UI.game==='bg'&&S.dice.length===4&&S.used.length<4)st+=' · דאבל, נשארו '+(4-S.used.length)}
  if(turnDone())st=(S.over?S.over.t+' · ':'')+'לחץ "סיום תור"';
  if(anim)st='מנערים את הקוביות...';
  $('status').textContent=st;
@@ -668,7 +728,8 @@ function render(){
     if(isFree())a.push(btn('זרוק קוביות',()=>{const n=BG.roll(S);n.start=false;n.turn=S.turn;commit(n)},{pri:true}));
     else if(!S.over&&myTurn()){
      if(!S.rolled)a.push(btn('זרוק קוביות',()=>commit(BG.roll(S),false),{pri:true}));
-     }}
+     }
+    else if(waitThrow())a.push(btn('זרוק ליריב',()=>{if(waitThrow())commit(BG.roll(S),false)},{pri:true}));}
    if(pend){
     if(turnDone())a.push(btn('סיום תור',endTurn,{pri:true}));
     a.push(btn('בטל מהלך',takeBack))}
@@ -678,7 +739,7 @@ function render(){
    else if(UI.game==='bg'&&hist.length&&myTurn()&&S.used.length)a.push(btn('בטל מהלך',()=>{sel=null;const p=hist.pop();p.r=S.r+1;S=p;push();render()}));
    if(isFree()&&sel!==null&&UI.game!=='bg')a.push(btn('הסר כלי',()=>{const n=clone(S);n.b[sel]='';sel=null;commit(n)}));
    a.push(btn('סובב לוח',()=>{UI.flip=!UI.flip;render()}));
-   if(UI.mode!=='net'||net.seat>=0)a.push(confirmBtn('משחק חדש',()=>{clearTimeout(aiTimer);pend=null;sel=null;hist=[];stopThrow();const n=fresh();n.r=(S.r||0)+1;S=n;save();render();maybeAI()}));
+   if(UI.mode!=='net'||net.seat>=0)a.push(confirmBtn('משחק חדש',()=>{clearTimeout(aiTimer);pend=null;sel=null;hist=[];stopThrow();const n=fresh();n.r=(S.r||0)+1;S=n;store.set(clockKey(),0);save();render();maybeAI()}));
  }}
  $('actions').replaceChildren(...a);
  autoEnd(lobby);
