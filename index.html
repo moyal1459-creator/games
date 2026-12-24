@@ -148,6 +148,7 @@ button.pri,button[aria-pressed="true"]{background:linear-gradient(180deg,#ecd393
 #side .skins button{display:flex;align-items:center;gap:10px}
 .sw{width:34px;height:20px;border-radius:4px;border:1px solid rgba(255,255,255,.35);flex:none}
 #clock{direction:ltr;text-align:center;font:500 14px var(--f);font-variant-numeric:tabular-nums;color:var(--accent);letter-spacing:.08em;line-height:1.2}
+#oppRoll{position:absolute;pointer-events:auto;left:calc(25% - 58px);top:calc(50% - 76px);width:116px;padding:12px 4px;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.6)}
 </style>
 <div id="app" dir="rtl" lang="he">
  <claude-header><button id="menu" aria-controls="side">☰ תפריט</button><h1><bdi dir="ltr">3 win 1</bdi><small id="sub"></small></h1></claude-header>
@@ -700,6 +701,7 @@ function render(){
  $('board').replaceChildren(...(lobby?[]:[UI.game==='bg'?drawBG():drawGrid()]));
 
  drawDice(!lobby&&UI.game==='bg');
+ if(!lobby&&!anim&&waitThrow()){const b=btn('זרוק ליריב',()=>{if(waitThrow())commit(BG.roll(S),false)},{pri:true});b.id='oppRoll';$('fx').append(b)}
 
  let st='';
  if(lobby)st='';
@@ -728,8 +730,7 @@ function render(){
     if(isFree())a.push(btn('זרוק קוביות',()=>{const n=BG.roll(S);n.start=false;n.turn=S.turn;commit(n)},{pri:true}));
     else if(!S.over&&myTurn()){
      if(!S.rolled)a.push(btn('זרוק קוביות',()=>commit(BG.roll(S),false),{pri:true}));
-     }
-    else if(waitThrow())a.push(btn('זרוק ליריב',()=>{if(waitThrow())commit(BG.roll(S),false)},{pri:true}));}
+     }}
    if(pend){
     if(turnDone())a.push(btn('סיום תור',endTurn,{pri:true}));
     a.push(btn('בטל מהלך',takeBack))}
