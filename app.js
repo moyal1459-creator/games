@@ -240,7 +240,7 @@ function startThrow(side){const f=$('fx'),{w,h,low,size,at}=spots(side);if(!w)re
 /* ---------- controls ---------- */
 function btn(text,fn,{pri,off,pressed}={}){const b=el('button');b.textContent=text;b.onclick=fn;if(pri)b.className='pri';if(off)b.disabled=true;if(pressed!==undefined)b.setAttribute('aria-pressed',pressed);return b}
 let armedUntil=0,armTimer=0; /* "tap again" lives outside the button, so a redraw does not forget it */
-function confirmBtn(text,fn){const armed=Date.now()<armedUntil;return btn(armed?'בטוח? לחץ שוב':text,()=>{clearTimeout(armTimer);if(Date.now()<armedUntil){armedUntil=0;return fn()}armedUntil=Date.now()+3000;armTimer=setTimeout(render,3050);render()},{pri:armed})}
+function confirmBtn(text,fn){const armed=Date.now()<armedUntil;return btn(armed?'בטוח? שוב':text,()=>{clearTimeout(armTimer);if(Date.now()<armedUntil){armedUntil=0;return fn()}armedUntil=Date.now()+3000;armTimer=setTimeout(render,3050);render()},{pri:armed})}
 const VAL={p:1,n:3,b:3,r:5,q:9},FULL={p:8,n:2,b:2,r:2,q:1};
 function hint(side){const on=active()===side,bg=UI.game==='bg';
  if(isFree())return'לוח חופשי';
@@ -263,11 +263,12 @@ function took(side){ /* what this player has captured */
 function bars(){const low=lowSide(),sc=score(),on=active();
  for(const[id,side]of[['barTop',1-low],['barLow',low]]){const b=$(id),mine=!S.over&&!anim&&on===side&&!isAI(side);b.className='bar'+(on===side&&!S.over&&!(UI.game==='bg'&&S.start)&&!isFree()?' on':'')+(id==='barTop'&&faceOff()?' turned':'');
   b.innerHTML=`<span class="chip disc ${side?'k':'w'}"></span><div class="who"><b>${isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side]}</b>${took(side)}<div class="hint">${hint(side)}</div></div>`+(isFree()?'':(UI.game==='bg'?`<div class="num">${BG.pips(S,side)}<small>צעדים</small></div>`:'')+`<div class="num">${sc[side]}<small>ניצחונות</small></div>`);
-  if(promo&&on===side){b.querySelectorAll('.num').forEach(x=>x.remove());for(const m of promo){const x=btn('',()=>{promo=null;move(Chess.play(S,m))});x.setAttribute('aria-label',PNAME[m.pr]);x.style.padding='3px 7px';x.innerHTML=piece(m.pr,!side,'');x.firstChild.style.width='34px';b.append(x)}b.append(btn('✕',()=>{promo=null;render()}));continue}
+  if(promo&&on===side){b.querySelectorAll('.num,.who').forEach(x=>x.remove());b.classList.add('choose');for(const m of promo){const x=btn('',()=>{promo=null;move(Chess.play(S,m))});x.setAttribute('aria-label',PNAME[m.pr]);x.innerHTML=piece(m.pr,!side,'');b.append(x)}b.append(btn('✕',()=>{promo=null;render()}));continue}
   if(isFree())continue;
-  if((mine||(pend&&on===side))&&canUndo()){const u=btn('↶',undo);u.setAttribute('aria-label','בטל מהלך');b.append(u)}
+  if((mine||(pend&&on===side))&&canUndo()){const u=btn('↶ בטל',undo);u.setAttribute('aria-label','בטל מהלך');b.append(u)}
   if(turnDone()&&on===side)b.append(btn('סיום תור',endTurn,{pri:true}));
-  else if(mine&&UI.game==='bg'&&S.rolled&&!BG.legal(S).length)b.append(btn('סיום תור',passTurn,{pri:true}))}
+  else if(mine&&UI.game==='bg'&&S.rolled&&!BG.legal(S).length)b.append(btn('סיום תור',passTurn,{pri:true}));
+  if(b.querySelectorAll('button').length>1)b.querySelectorAll('.num').forEach(x=>x.remove())}
  $('status').textContent=S.over?'המשחק נגמר':NAMES[on]+': '+hint(on)}
 function result(){const r=$('result');r.hidden=!S.over||isFree()||!!pend||!!anim;if(r.hidden)return;
  const w=S.over.w,t=w<0?'תיקו':UI.mode==='ai'?(w===UI.human?'ניצחת!':'המחשב ניצח'):'ה'+NAMES[w]+' ניצח!',sc=score(),c=el('div','card',`<h3>${t}</h3><p>${S.over.t}<br>${NAMES[0]} ${sc[0]} · ${NAMES[1]} ${sc[1]}</p>`),row=el('div','row');
@@ -290,7 +291,7 @@ function menu(){$('games').replaceChildren(...seg(GAMES,'game',()=>drawer(false)
  if(UI.mode==='ai'){const g=el('div','seg two');g.append(...seg({0:'אני בלבן',1:'אני בשחור'},'human'));o.push(g);if(UI.game==='bg')o.push(check('אני זורק ליריב','throwAi'))}
  else o.push(check('יושבים אחד מול השני','face'),check('לוח חופשי, בלי חוקים','free'));
  if(UI.game==='ck'&&!isFree())o.push(check('חובה לאכול','force'),check('מלכה מעופפת','fly'),check('אכילה אחורה','back'));
- o.push(check('צלילים','sound'),check('רטט','vib'),btn('מסך ראשי',()=>{drawer(false);home()}));$('opts').replaceChildren(...o);
+ o.push(check('צלילים','sound'),check('רטט','vib'),btn('אפס ניצחונות',()=>{store.set('tbl:score:'+key(),[0,0]);render()},{off:!score().some(Boolean)}),btn('מסך ראשי',()=>{drawer(false);home()}));$('opts').replaceChildren(...o);
  $('diceBox').hidden=UI.game!=='bg';if(UI.game==='bg'&&!$('stats').querySelector('.res'))stats()}
 function clock(){const m=Math.floor(secs/60)%60,h=Math.floor(secs/3600),two=n=>String(n).padStart(2,'0');$('clock').textContent=(h?h+':':'')+two(m)+':'+two(secs%60)}
 setInterval(()=>{if(!S||document.hidden||S.over||!$('home').hidden)return;secs++;clock();if(secs%5===0)store.set('tbl:time:'+key(),secs)},1000);
@@ -303,8 +304,8 @@ function render(){layout();menu();clock();$('sub').textContent=GAMES[UI.game]+' 
   for(const side of[0,1])if(throwBtn(side)){const b=btn(isAI(side)?'זרוק ליריב':'זרוק קוביות',()=>throwDice(side),{pri:true}),low=side===lowSide();b.classList.add('throw');if(!low&&faceOff())b.classList.add('turned180');b.style.left=low?'69.3%':'22.2%';b.style.top='50%';
    b.dataset.side=side;$('fx').append(b)}}
  bars();result();
- const a=[];if(isFree()){if(bg)a.push(btn('זרוק קוביות',()=>{const n=BG.roll(S);n.start=false;n.turn=S.turn;commit(n)},{pri:true}));else if(sel!==null)a.push(btn('הסר כלי',()=>{const n=clone(S);n.b[sel]='';n.last=[];sel=null;commit(n)}));a.push(btn('בטל',undo,{off:!hist.length}))}
- a.push(btn('סובב לוח',()=>{if(anim)return;UI.flip=!UI.flip;render()}),confirmBtn('משחק חדש',newGame));$('actions').replaceChildren(...a);
+ const a=[];if(isFree()){if(bg)a.push(btn('זרוק',()=>{const n=BG.roll(S);n.start=false;n.turn=S.turn;commit(n)},{pri:true}));else if(sel!==null)a.push(btn('הסר כלי',()=>{const n=clone(S);n.b[sel]='';n.last=[];sel=null;commit(n)}));a.push(btn('בטל',undo,{off:!hist.length}))}
+ a.push(btn('סובב לוח',()=>{if(anim)return;UI.flip=!UI.flip;render()}),confirmBtn(isFree()?'מחדש':'משחק חדש',newGame));$('actions').replaceChildren(...a);
  autoEnd()}
 let endTimer=0;
 function passTurn(){if(anim||UI.game!=='bg'||!S.rolled||S.over||BG.legal(S).length)return;sel=null;hist=[];commit(BG.end(S),false)}
@@ -319,9 +320,16 @@ function home(){stopAI();const h=$('home');h.hidden=false;const m=el('div','hm',
  const box=(t,items,cls)=>{const d=el('div','',`<h2>${t}</h2>`),s=el('div',cls);s.append(...items);d.append(s);return d};
  m.append(g,box('עם מי משחקים',seg(MODES,'mode',home),'seg two'));if(UI.mode==='ai')m.append(box('רמת המחשב',seg(LEVELS,'level',home),'seg two'));
  const sk=el('div');sk.id='skins';sk.append(...skinButtons());sk.querySelectorAll('button').forEach(b=>b.addEventListener('click',home));const d=el('div','','<h2>עיצוב</h2>');d.append(sk);
- const on=(S.r||0)>0&&!S.over,go=btn(on?'המשך משחק':'התחל משחק',()=>{h.hidden=true;if(S.over)newGame();else{render();maybeAI()}},{pri:true});go.classList.add('go');m.append(d,go);
- if(on)m.append(btn('משחק חדש מההתחלה',()=>{h.hidden=true;newGame()}));
+ const on=(S.r||0)>0&&!S.over,go=btn(on?'המשך משחק':'התחל משחק',()=>{leaveHome();if(S.over)newGame();else{render();maybeAI()}},{pri:true});go.classList.add('go');m.append(d,go);
+ if(on)m.append(btn('משחק חדש מההתחלה',()=>{leaveHome();newGame()}));
  const top=h.scrollTop;h.replaceChildren(m);h.scrollTop=top}
+
+/* the phone's back button: closes the menu, then goes to the opening screen, and only then leaves the app */
+function leaveHome(){$('home').hidden=true;keepAwake();try{if(history.state!=='in')history.pushState('in','')}catch(e){}}
+window.addEventListener('popstate',()=>{if(!$('home').hidden)return;if($('side').classList.contains('open')){drawer(false);try{history.pushState('in','')}catch(e){}}else home()});
+/* the screen stays on during a game */
+let awake=null;async function keepAwake(){try{if(navigator.wakeLock&&!document.hidden&&(!awake||awake.released))awake=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if($('home').hidden)keepAwake()});
 
 /* ---------- start ---------- */
 $('menu').onclick=()=>drawer(true);$('close').onclick=()=>drawer(false);
