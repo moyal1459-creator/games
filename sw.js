@@ -1,16 +1,18 @@
-const C='tbl-v3';
-const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','icon-maskable.png'];
+const C='tbl-v5';
+const S=['wood1','wood2','wood3','wood4','stone1','stone2','stone3','stone4','wood-take1','wood-take2','stone-take1','stone-take2','shake','land1','land2','land3','win','lose','check','turn','tap'].map(n=>'snd/'+n+'.mp3');
+const T=['mahogany','walnut','maple','ebony','rosso','navy','l-green','l-navy','l-wine','l-cream','l-black','m-white','m-black'].map(n=>'tex/'+n+'.webp');
+const FILES=['./','index.html','style.css','rules.js','app.js','ai.js','bgnet.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','icon-maskable.png',...S,...T];
 const FONTS='https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&family=Noto+Sans+Symbols+2&display=swap';
 self.addEventListener('install',e=>e.waitUntil((async()=>{
- const c=await caches.open(C);await c.addAll(FILES);
+ const c=await caches.open(C);await c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})));
  try{const r=await fetch(FONTS),css=await r.clone().text();await c.put(FONTS,r);
   await Promise.all([...css.matchAll(/url\((https:[^)]+)\)/g)].map(m=>c.add(m[1])))}catch(err){}
  self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;
- const save=r=>{if(r.ok){const copy=r.clone();caches.open(C).then(c=>c.put(e.request,copy))}return r};
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);
+ const save=r=>{if(r.ok&&r.status===200){const copy=r.clone();caches.open(C).then(c=>c.put(e.request,copy))}return r};
  const hit=()=>caches.match(e.request,{ignoreVary:true});
- /* own files: newest first, cache when offline. fonts: cache first */
- e.respondWith(new URL(e.request.url).origin===location.origin
+ /* code: newest first, cache when offline. pictures, sounds and fonts: cache first */
+ e.respondWith(u.origin===location.origin&&!/\/(snd|tex)\//.test(u.pathname)
   ?fetch(e.request,{cache:'no-cache'}).then(save).catch(hit)
   :hit().then(h=>h||fetch(e.request).then(save)))});
