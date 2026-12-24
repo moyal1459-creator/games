@@ -1,13 +1,13 @@
 /* 3 win 1. Every skin only changes the tokens below. */
 :root{--bg:#0c0a09;--glow:#2a1d15;--panel1:#241c15;--panel2:#15110d;--fg:#efe6d3;--mute:#a99c83;--line:rgba(201,164,92,.34);--accent:#d3ae66;--on:#17100a;
  --g1:#f8e6b4;--g2:#cfaa62;--g3:#94702f;
- --frame:url(tex/mahogany.webp);--field:url(tex/l-cream.webp);--lt:url(tex/maple.webp);--dk:url(tex/mahogany.webp);--dim:brightness(1);
+ --frame:url(tex/mahogany.webp);--field:url(tex/l-cream.webp);--lt:url(tex/maple.webp);--dk:url(tex/mahogany.webp);--fs:230px;
  --a1:#7d2320;--a2:#4a0f10;--b1:#33241d;--b2:#140d0a;
  --w1:#fffdf6;--w2:#ecdfc2;--w3:#b39a6b;--wr:#c2a773;--k1:#7d6455;--k2:#2e211b;--k3:#0a0606;--kr:#c49a55;--ink:#2a1c12;--hl:#ffd05a;
  --f:'Assistant',system-ui,Arial,sans-serif;--title:'Frank Ruhl Libre','David Libre',serif;color-scheme:dark}
 :root[data-skin=emerald]{--bg:#050d0a;--glow:#123527;--panel1:#14261e;--panel2:#0b1612;--frame:url(tex/walnut.webp);--field:url(tex/l-green.webp);--dk:url(tex/l-green.webp);--a1:#ecdcb4;--a2:#b99a5c;--b1:#123a2a;--b2:#04140d}
 :root[data-skin=royal]{--bg:#05080f;--glow:#16254d;--panel1:#15203c;--panel2:#0b1122;--mute:#9aa6c0;--line:rgba(190,202,226,.32);--accent:#cdd7ea;--g1:#fff;--g2:#c3cee2;--g3:#7f8dab;--on:#0a1020;--frame:url(tex/navy.webp);--field:url(tex/l-navy.webp);--lt:url(tex/m-white.webp);--dk:url(tex/navy.webp);--a1:#eef2fa;--a2:#a9b5cd;--b1:#101c40;--b2:#040817;--w1:#fff;--w2:#e6ebf5;--w3:#a3aec4;--wr:#9fadc9;--k1:#7d9ae6;--k2:#25418f;--k3:#0a1538;--kr:#dbe4f5;--ink:#0a1230}
-:root[data-skin=marble]{--bg:#0b0b0d;--glow:#2b2b32;--panel1:#212126;--panel2:#121215;--frame:url(tex/m-black.webp);--field:url(tex/m-white.webp);--lt:url(tex/m-white.webp);--dk:url(tex/m-black.webp);--a1:#4a4a52;--a2:#17171b;--b1:#e2c27c;--b2:#9b7630;--w1:#fff;--w2:#f0ece4;--w3:#b5ada0;--wr:#c9a75f;--k1:#9b9ba6;--k2:#3b3b44;--k3:#0a0a0c;--kr:#e6c67e}
+:root[data-skin=marble]{--fs:cover;--bg:#0b0b0d;--glow:#2b2b32;--panel1:#212126;--panel2:#121215;--frame:url(tex/m-black.webp);--field:url(tex/m-white.webp);--lt:url(tex/m-white.webp);--dk:url(tex/m-black.webp);--a1:#4a4a52;--a2:#17171b;--b1:#e2c27c;--b2:#9b7630;--w1:#fff;--w2:#f0ece4;--w3:#b5ada0;--wr:#c9a75f;--k1:#9b9ba6;--k2:#3b3b44;--k3:#0a0a0c;--kr:#e6c67e}
 :root[data-skin=ruby]{--bg:#0e0407;--glow:#4a0d1c;--panel1:#2c1118;--panel2:#18080d;--frame:url(tex/rosso.webp);--field:url(tex/l-wine.webp);--dk:url(tex/rosso.webp);--a1:#f0dfb8;--a2:#bd9a5a;--b1:#2b0a12;--b2:#0c0204;--k1:#7d5a55;--k2:#2b1214;--k3:#0a0203;--kr:#dcb06a}
 :root[data-skin=onyx]{--bg:#060606;--glow:#26221a;--panel1:#1e1c19;--panel2:#0f0e0d;--frame:url(tex/ebony.webp);--field:url(tex/l-black.webp);--lt:url(tex/l-cream.webp);--dk:url(tex/ebony.webp);--a1:#e6c680;--a2:#9a742c;--b1:#8a8780;--b2:#45433f;--w1:#fff2c9;--w2:#e3c37c;--w3:#92702f;--wr:#6e5120;--k1:#8f8f98;--k2:#34343b;--k3:#08080a;--kr:#e2bf74}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -70,9 +70,9 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 .turned180{rotate:180deg}
 /* backgammon */
 .bgb{position:relative;width:100%;height:100%;border-radius:12px;background:var(--frame) 50%/cover;box-shadow:0 24px 60px rgba(0,0,0,.7),0 0 0 1px #000,inset 0 0 0 1px rgba(255,235,190,.3),inset 0 0 14px rgba(0,0,0,.7)}
-.pan{position:absolute;background:var(--field) 50%/cover;box-shadow:inset 0 4px 16px rgba(0,0,0,.6),inset 0 0 46px rgba(0,0,0,.28),0 0 0 1.5px var(--g2),0 0 0 3px rgba(0,0,0,.45)}
+.pan{position:absolute;background:var(--field) 50%/var(--fs);box-shadow:inset 0 4px 16px rgba(0,0,0,.6),inset 0 0 46px rgba(0,0,0,.28),0 0 0 1.5px var(--g2),0 0 0 3px rgba(0,0,0,.45)}
 .bgb svg{position:absolute;inset:0;width:100%;height:100%;display:block}.bgb [data-p]{cursor:pointer;outline:none}.bgb [data-p]:focus-visible{outline:3px solid var(--hl)}
-/* dice, hand and throw buttons float above the board */
+/* dice and the throwing hand float above the board */
 #fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:12px;perspective:900px}
 .die{position:absolute;left:0;top:0;z-index:2;transform-style:preserve-3d}
 .die .sh{position:absolute;inset:4% -4% -14% 4%;border-radius:26%;background:rgba(0,0,0,.6);filter:blur(5px);transform:translateZ(calc(var(--s)*-.5))}
@@ -81,10 +81,10 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 .core{position:absolute;inset:3%;border-radius:10%;background:#e3d3ad}
 .face i{width:74%;height:74%;place-self:center;border-radius:50%;background:radial-gradient(circle at 40% 30%,#000,#2b1a13 60%,#6b5138);box-shadow:0 1px 0 rgba(255,255,255,.7)}
 .die.spent{opacity:.38}
+/* at rest: one clean face with a thick edge, no slivers of the side faces */
+.die.rest,.die.rest .cube{transform-style:flat}.die.rest .core,.die.rest .face:not(.up){display:none}.die.rest .cube{transform:none!important}.die.rest .face.up{transform:none!important;box-shadow:inset 0 0 calc(var(--s)*.12) rgba(140,105,50,.55),0 calc(var(--s)*.07) 0 #bda471}
 .hand{position:absolute;left:0;top:0;z-index:1;filter:drop-shadow(0 16px 14px rgba(0,0,0,.55))}.hand svg{display:block;width:100%}
-.throw{position:absolute;z-index:3;pointer-events:auto;width:31%;min-width:112px;padding:12px 4px;font-size:16px;border-radius:99px;translate:-50% -50%;animation:pulse 1.6s ease-in-out infinite}
-.throw.turned180{rotate:180deg}
-@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(255,220,130,.16),0 8px 26px rgba(0,0,0,.6);filter:brightness(1.08)}}
+.bar .throw{min-width:138px;font-size:16.5px}
 #result{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgba(0,0,0,.58);border-radius:12px;direction:rtl;animation:fade .5s}
 @keyframes fade{from{opacity:0}}
 .card{width:min(86%,330px);text-align:center;padding:22px 18px;border-radius:16px;border:1px solid var(--accent);background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.78)),var(--frame);box-shadow:0 24px 70px #000}

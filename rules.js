@@ -107,14 +107,10 @@ const BG={
  /* one throw of both dice. every die is an independent draw, exactly 1/6 per face */
  roll(s){const n=clone(s),a=fairDie(),b=fairDie();n.dice=a===b?[a,a,a,a]:[a,b];return this.rolled(n)},
  rolled(n){n.used=[];n.rolled=true;n.last=[];n.roll=(n.roll||0)+1;return n},
- /* opening: each side throws one die, the higher one starts and plays both numbers. equal: throw again */
- open(s,side){const n=clone(s);if(!n.op||(n.op[0]&&n.op[1]))n.op=[0,0];if(n.op[side])return n;n.op[side]=fairDie();n.tie=false;n.opn=(n.opn||0)+1;
-  if(n.op[0]&&n.op[1]){if(n.op[0]===n.op[1])n.tie=true;else{n.turn=n.op[0]>n.op[1]?0:1;n.start=false;n.dice=[n.op[n.turn],n.op[1-n.turn]];this.rolled(n);n.opening=true}}
-  return n},
  play(s,m){const n=this.move(s,m);n.used.push(m.die);n.last=(s.last||[]).concat(m.t?this.idx(s.turn,m.t):[]);
   if(n.off[s.turn]===15){const l=1-s.turn;n.over={w:s.turn,t:n.off[l]?'כל הכלים בחוץ':'מארס!'}}
   return n},
- end(s){const n=clone(s);n.opening=false;n.turn=1-n.turn;n.dice=[];n.used=[];n.rolled=false;return n},
+ end(s){const n=clone(s);n.turn=1-n.turn;n.dice=[];n.used=[];n.rolled=false;return n},
  /* the position as the computer player sees it: [0]=off, 1..24, [25]=bar, each side in its own direction */
  sides(s,me){const a=Array(26).fill(0),b=Array(26).fill(0);for(let d=1;d<=24;d++){a[d]=this.cnt(s,me,d);b[d]=this.cnt(s,1-me,d)}
   a[0]=s.off[me];b[0]=s.off[1-me];a[25]=s.bar[me];b[25]=s.bar[1-me];return[a,b]},
@@ -126,7 +122,6 @@ const BG={
    for(const m of ms){const r=find(this.play(st,m),path.concat(m));if(r)return r}
    return null};
   return find(s,[])},
- pips(s,me){let n=s.bar[me]*25;for(let d=1;d<=24;d++)n+=d*this.cnt(s,me,d);return n},
  /* every square one checker can reach with the dice left: destination -> list of single moves.
     fewest dice first; among equal paths, the one that does not hit on the way */
  reach(s,from){const out=new Map();let layer=[{st:s,at:from,path:[],hits:0}];

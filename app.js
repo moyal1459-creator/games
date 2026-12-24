@@ -18,15 +18,17 @@ const legalNow=()=>UI.game==='ck'?Check.legal(S,ckOpts()):engine().legal(S);
 const isFree=()=>UI.mode==='two'&&UI.free,isAI=side=>UI.mode==='ai'&&side!==UI.human;
 const key=()=>'tbl:'+UI.game+':'+UI.mode+(isFree()?':free':'');
 const saveUI=()=>store.set('tbl:ui',UI);
-const seenKey=()=>(S.opn||0)+'/'+(S.roll||0);
+const seenKey=()=>String(S.roll||0);
 const flipped=()=>(UI.mode==='ai'&&UI.human===1)!==UI.flip;
 const lowSide=()=>flipped()?1:0;               /* who sits at the bottom of the screen */
 const faceOff=()=>UI.mode==='two'&&UI.face;    /* the players sit opposite each other */
 const turnDone=()=>!!pend&&(S.turn!==pend.turn||!!S.over);
 const active=()=>pend?pend.turn:S.turn;
-function fresh(){const s=engine().init();s.r=0;return s}
+/* backgammon: a fair draw picks who starts, and that player throws both dice and plays right away */
+function draw(s){s.start=false;delete s.op;delete s.tie;s.turn=fairDie()%2;return s}
+function fresh(){const s=engine().init();s.r=0;return UI.game==='bg'?draw(s):s}
 function save(){store.set(key(),pend||S);saveUI()}
-function load(){stopAI();stopThrow();pend=null;sel=null;promo=null;hist=[];heard=null;S=store.get(key())||fresh();secs=store.get('tbl:time:'+key())||0;seen=seenKey();render();maybeAI()}
+function load(){stopAI();stopThrow();pend=null;sel=null;promo=null;hist=[];heard=null;S=store.get(key())||fresh();if(S.start)draw(S);S.opening=false;secs=store.get('tbl:time:'+key())||0;seen=seenKey();render();maybeAI()}
 function commit(n,record=true){if(record){hist.push(S);if(hist.length>200)hist.shift()}n.r=(S.r||0)+1;const ended=n.over&&!S.over;S=n;
  if(ended&&!isFree()&&S.over.w>=0){const sc=score();sc[S.over.w]+=UI.game==='bg'&&S.over.t.startsWith('מארס')?2:1;store.set('tbl:score:'+key(),sc)}
  save();render();maybeAI()}
@@ -36,13 +38,13 @@ function endTurn(){if(!turnDone())return;const n=S;S=pend;pend=null;sel=null;hea
 function undo(){if(anim)return;stopAI();sel=null;promo=null;heard=null;if(pend){S=pend;pend=null;return render()}if(!hist.length)return;S=hist.pop();save();render();maybeAI()}
 const canUndo=()=>!!pend||(hist.length>0&&!S.over&&!isAI(S.turn));
 function newGame(){stopAI();stopThrow();pend=null;sel=null;promo=null;hist=[];heard=null;secs=0;store.set('tbl:time:'+key(),0);const n=fresh();n.r=(S.r||0)+1;S=n;seen=seenKey();save();render();maybeAI()}
-function myTurn(){return !S.over&&!turnDone()&&(isFree()||!isAI(S.turn))&&!(UI.game==='bg'&&S.start)}
+function myTurn(){return !S.over&&!turnDone()&&(isFree()||!isAI(S.turn))}
 
 /* ---------- throwing: each player throws from his own side ---------- */
-const mayThrow=side=>UI.game==='bg'&&!anim&&!isFree()&&!S.over&&!S.rolled&&(S.start?(!S.op||!S.op[side]||S.tie):S.turn===side);
+const mayThrow=side=>UI.game==='bg'&&!anim&&!isFree()&&!S.over&&!S.rolled&&S.turn===side;
 const throwBtn=side=>mayThrow(side)&&(!isAI(side)||UI.throwAi);
-function throwDice(side){if(!mayThrow(side))return;sel=null;hist=[];const n=S.start?BG.open(S,side):BG.roll(S);if(S.start)n.opSide=side;
- const st=store.get('tbl:dice')||[[0,0,0,0,0,0],[0,0,0,0,0,0]],got=S.start?[n.op[side]]:[n.dice[0],n.dice[1]];for(const v of got)st[side][v-1]++;store.set('tbl:dice',st);
+function throwDice(side){if(!mayThrow(side))return;sel=null;hist=[];const n=BG.roll(S);
+ const st=store.get('tbl:dice')||[[0,0,0,0,0,0],[0,0,0,0,0,0]],got=[n.dice[0],n.dice[1]];for(const v of got)st[side][v-1]++;store.set('tbl:dice',st);
  commit(n,false)}
 
 /* ---------- the computer thinks in a worker, so the screen never freezes ---------- */
@@ -59,7 +61,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function stopAI(){clearTimeout(aiTimer);aiRun++;plan=null;thinking=false}
 function maybeAI(){clearTimeout(aiTimer);const run=++aiRun;thinking=false;if(UI.mode!=='ai'||S.over||pend||!$('home').hidden)return;const me=1-UI.human;
  if(UI.game==='bg'&&!S.rolled){ /* its throw: by the player's button, or by itself */
-  if(!UI.throwAi&&(S.start?S.op&&S.op[UI.human]&&!S.op[me]:S.turn===me))aiTimer=setTimeout(()=>{if(run===aiRun)anim?maybeAI():throwDice(me)},700);return}
+  if(!UI.throwAi&&S.turn===me)aiTimer=setTimeout(()=>{if(run===aiRun)anim?maybeAI():throwDice(me)},700);return}
  if(S.turn!==me)return;
  aiTimer=setTimeout(async()=>{if(run!==aiRun)return;if(anim)return maybeAI();
   try{
@@ -197,16 +199,16 @@ const PIPS={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const FACE={1:'',6:'rotateY(180deg)',3:'rotateY(90deg)',4:'rotateY(-90deg)',2:'rotateX(90deg)',5:'rotateX(-90deg)'},UP={1:[0,0],6:[0,180],3:[0,-90],4:[0,90],2:[-90,0],5:[90,0]};
 function makeDie(v,size){const d=el('div','die');d.style.cssText=`width:${size}px;height:${size}px;--s:${size}px`;d.setAttribute('role','img');d.setAttribute('aria-label','קוביה '+v);
  const c=el('div','cube');for(const t of['','rotateX(90deg)','rotateY(90deg)']){const k=el('div','core');k.style.transform=t;c.append(k)}
- for(const f in FACE){const e=el('div','face',Array.from({length:9},(_,i)=>PIPS[f].includes(i)?'<i></i>':'<span></span>').join(''));e.style.transform=`${FACE[f]} translateZ(${size/2}px)`;c.append(e)}
+ for(const f in FACE){const e=el('div','face',Array.from({length:9},(_,i)=>PIPS[f].includes(i)?'<i></i>':'<span></span>').join(''));if(+f===v)e.classList.add('up');e.style.transform=`${FACE[f]} translateZ(${size/2}px)`;c.append(e)}
  d.append(el('div','sh'),c);d.cube=c;d.size=size;c.style.transform=cubeAt(size,v,0,0);return d}
 const cubeAt=(size,v,x,y)=>`translateZ(${-size/2}px) rotateX(${UP[v][0]+x}deg) rotateY(${UP[v][1]+y}deg)`;
-const dieAt=(x,y,z,r)=>`translate3d(${x}px,${y}px,${z}px) rotateX(9deg) rotateY(-7deg) rotateZ(${r}deg)`;
+const dieAt=(x,y,z,r,tilt=1)=>`translate3d(${x}px,${y}px,${z}px) rotateX(${9*tilt}deg) rotateY(${-7*tilt}deg) rotateZ(${r}deg)`;
 function spots(side){const f=$('box'),w=f.clientWidth,h=f.clientHeight,low=side===lowSide(),size=w*.092,cx=w*(low?.693:.222);return{w,h,low,size,at:[{x:cx-size*1.2,y:h/2-size*.62,r:-13},{x:cx+size*.25,y:h/2-size*.36,r:10}]}}
 /* what lies on the table: [value, side, place, spent] */
-function table(){if(S.start)return S.op?[0,1].filter(s=>S.op[s]).map(s=>[S.op[s],s,0,false]):[];if(!S.dice.length)return[];
+function table(){if(!S.dice.length)return[];
  const dbl=S.dice.length===4,u=(S.used||[]).slice();return[0,1].map(i=>{const v=S.dice[i];let spent;if(dbl)spent=u.length>=(i+1)*2;else{const k=u.indexOf(v);spent=k>=0;if(spent)u.splice(k,1)}
-  return S.opening?[v,i?1-S.turn:S.turn,0,spent]:[v,S.turn,i,spent]})}
-function drawDice(skip){for(const[v,side,i,spent]of table()){if(skip===side)continue;const q=spots(side),p=q.at[i],d=makeDie(v,q.size);d.style.transform=dieAt(p.x,p.y,0,p.r);if(spent)d.classList.add('spent');$('fx').append(d)}}
+  return[v,S.turn,i,spent]})}
+function drawDice(){for(const[v,side,i,spent]of table()){const q=spots(side),p=q.at[i],d=makeDie(v,q.size);d.classList.add('rest');d.style.transform=dieAt(p.x,p.y,0,p.r,0);if(spent)d.classList.add('spent');$('fx').append(d)}}
 const HAND=c=>`<svg viewBox="0 0 200 270" aria-hidden="true"><defs><linearGradient id="sk" x1="0" x2="1" y1="0" y2=".3"><stop offset="0" stop-color="#f6d3b1"/><stop offset=".55" stop-color="#e0ab83"/><stop offset="1" stop-color="#b87c56"/></linearGradient><linearGradient id="sl" x1="0" x2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".4" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient></defs>
 <path d="M64 178L56 262H152L140 175Z" fill="url(#sk)"/><path d="M42 226Q101 212 162 226L170 270H34Z" fill="url(#sl)"/><path d="M46 212Q101 199 157 212L162 229Q101 215 42 229Z" fill="#fbf7ee"/><circle cx="142" cy="218" r="4.5" fill="#d9ad5b" stroke="#7a5520"/>
 <g fill="url(#sk)" stroke="#8f5a3b" stroke-width="2"><path d="M48 112C40 150 52 185 72 198C98 210 132 202 148 184C162 164 162 130 154 108C120 88 80 90 48 112Z"/>
@@ -217,7 +219,7 @@ const HAND=c=>`<svg viewBox="0 0 200 270" aria-hidden="true"><defs><linearGradie
 function stopThrow(){anim=0;$('fx').replaceChildren()}
 const THROW=1750,LAND=1150;
 function startThrow(side){const f=$('fx'),{w,h,low,size,at}=spots(side);if(!w)return;const id=anim=Math.random()+1;f.replaceChildren();
- const single=S.start||S.opening,vals=single?[S.op[side]]:[S.dice[0],S.dice[1]];drawDice(side);
+ const vals=[S.dice[0],S.dice[1]];
  const hw=w*.34,hh=hw*1.35,hx=w*(low?.6:.4)-hw/2,hy=low?h-hh*.86:-hh*.14,away=low?h+20:-hh-20,turn=low?0:180,up=low?-1:1,T=THROW,o=ms=>ms/T;
  const hand=el('div','hand',HAND(side?['#3a3a42','#1c1c22','#08080a']:['#8c2430','#6a1420','#3c0710']));hand.style.width=hw+'px';
  const ht=(x,y,r)=>`translate(${x}px,${y}px) rotate(${turn+r}deg)`,hk=[{transform:ht(hx,away,0),offset:0},{transform:ht(hx,hy,0),offset:o(150)}];
@@ -228,13 +230,13 @@ function startThrow(side){const f=$('fx'),{w,h,low,size,at}=spots(side);if(!w)re
   for(let j=0;j<8;j++)k.push({transform:dieAt(ox+((j+i)%2?1:-1)*w*.03,py+((j+i)%2?-11:9),60+((j*7+i*5)%4)*9,j*(i?38:-44)),offset:o(210+j*80)});
   const back=(s.y-py)*.16,r=s.r+(i?300:-330); /* lands short of its place, hops forward, settles */
   k.push({transform:dieAt(ox,py,60,i?280:-310),offset:o(860)},{transform:dieAt((ox+s.x)/2,(py+s.y)/2,170,r*.98-20),offset:o(1005+lag)},{transform:dieAt(s.x+(ox-s.x)*.14,s.y-back,0,r-12),offset:o(LAND+lag),easing:'ease-out'},
-   {transform:dieAt(s.x+(ox-s.x)*.07,s.y-back*.45,46,r-6),offset:o(LAND+82+lag),easing:'ease-in'},{transform:dieAt(s.x+(ox-s.x)*.03,s.y-back*.15,0,r-2),offset:o(LAND+164+lag),easing:'ease-out'},{transform:dieAt(s.x,s.y,14,r-1),offset:o(LAND+210+lag),easing:'ease-in'},{transform:dieAt(s.x,s.y,0,r),offset:o(LAND+258+lag)},{transform:dieAt(s.x,s.y,0,r),offset:1});
+   {transform:dieAt(s.x+(ox-s.x)*.07,s.y-back*.45,46,r-6),offset:o(LAND+82+lag),easing:'ease-in'},{transform:dieAt(s.x+(ox-s.x)*.03,s.y-back*.15,0,r-2),offset:o(LAND+164+lag),easing:'ease-out'},{transform:dieAt(s.x,s.y,14,r-1),offset:o(LAND+210+lag),easing:'ease-in'},{transform:dieAt(s.x,s.y,0,r,0),offset:o(LAND+258+lag)},{transform:dieAt(s.x,s.y,0,r,0),offset:1});
   d.style.transform=dieAt(s.x,s.y,0,s.r);d.animate(k,{duration:T,fill:'both'});
   const a=i?1:-1,X=up*360*4,Y=a*360*3;
   d.cube.animate([{transform:cubeAt(size,v,X,Y),offset:0},{transform:cubeAt(size,v,X*.5,Y*.5),offset:o(860)},{transform:cubeAt(size,v,X*.12,Y*.1),offset:o(LAND+lag)},{transform:cubeAt(size,v,X*.02,Y*.015),offset:o(LAND+164+lag),easing:'ease-out'},{transform:cubeAt(size,v,0,0),offset:o(LAND+262+lag)},{transform:cubeAt(size,v,0,0),offset:1}],{duration:T,fill:'both'});
   f.append(d)});
  f.append(hand);hand.animate(hk,{duration:T,fill:'both'});
- if(vals.length>1)sample('shake',.06,.8);else sample('shake',.06,.45);sample(any('land'),LAND/1000);setTimeout(()=>{if(anim===id)buzz([16,60,10])},LAND);
+ sample('shake',.06,.8);sample(any('land'),LAND/1000);setTimeout(()=>{if(anim===id)buzz([16,60,10])},LAND);
  setTimeout(()=>{if(anim!==id)return;anim=0;render();maybeAI()},T+30)}
 
 /* ---------- controls ---------- */
@@ -245,11 +247,10 @@ const VAL={p:1,n:3,b:3,r:5,q:9},FULL={p:8,n:2,b:2,r:2,q:1};
 function hint(side){const on=active()===side,bg=UI.game==='bg';
  if(isFree())return'לוח חופשי';
  if(S.over&&!pend)return S.over.w<0?'תיקו':S.over.w===side?'ניצחון!':'';
- if(bg&&S.start){if(S.tie)return'יצא שווה, זורקים שוב';return S.op&&S.op[side]?'יצא לך '+S.op[side]:isAI(side)?'זורק על מי מתחיל':'זרוק: הגבוה מתחיל'}
  if(!on)return isAI(side)?'רמה: '+LEVELS[UI.level]:'ממתין';
  if(anim)return'הקוביות באוויר...';
  if(isAI(side))return bg&&!S.rolled&&UI.throwAi?'זרוק בשבילו':thinking?'חושב...':'משחק...';
- if(bg){if(!S.rolled)return'תורך לזרוק';const left=BG.legal(S).length;if(!left)return S.used.length?'סיימת, התור עובר':'אין מהלך, התור עובר';
+ if(bg){if(!S.rolled)return S.roll?'תורך לזרוק':'אתה מתחיל, זרוק';const left=BG.legal(S).length;if(!left)return S.used.length?'סיימת, התור עובר':'אין מהלך, התור עובר';
   if(sel!==null&&S.dice.length===4){if(pairSel===sel)return'נבחרו 2 כלים';if(BG.pairReach(S,sel[0]==='b'?25:S.turn?24-+sel:+sel+1).size)return'עוד לחיצה: 2 כלים'}
   return S.dice.length===4?'דאבל! נשארו '+(4-S.used.length):'תורך לשחק'}
  if(promo)return'בחר כלי';
@@ -261,10 +262,11 @@ function took(side){ /* what this player has captured */
  if(UI.game!=='ch'||isFree())return'';let h='';const n={};for(const p of S.b)if(p)n[p]=(n[p]||0)+1;
  for(const t of'qrbnp'){const c=FULL[t]-(n[side?t.toUpperCase():t]||0);for(let i=0;i<c;i++)h+=piece(t,!!side,'')}return h?`<span class="took">${h}</span>`:''}
 function bars(){const low=lowSide(),sc=score(),on=active();
- for(const[id,side]of[['barTop',1-low],['barLow',low]]){const b=$(id),mine=!S.over&&!anim&&on===side&&!isAI(side);b.className='bar'+(on===side&&!S.over&&!(UI.game==='bg'&&S.start)&&!isFree()?' on':'')+(id==='barTop'&&faceOff()?' turned':'');
-  b.innerHTML=`<span class="chip disc ${side?'k':'w'}"></span><div class="who"><b>${isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side]}</b>${took(side)}<div class="hint">${hint(side)}</div></div>`+(isFree()?'':(UI.game==='bg'?`<div class="num">${BG.pips(S,side)}<small>צעדים</small></div>`:'')+`<div class="num">${sc[side]}<small>ניצחונות</small></div>`);
+ for(const[id,side]of[['barTop',1-low],['barLow',low]]){const b=$(id),mine=!S.over&&!anim&&on===side&&!isAI(side);b.className='bar'+(on===side&&!S.over&&!isFree()?' on':'')+(id==='barTop'&&faceOff()?' turned':'');
+  b.innerHTML=`<span class="chip disc ${side?'k':'w'}"></span><div class="who"><b>${isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side]}</b>${took(side)}<div class="hint">${hint(side)}</div></div>`+(isFree()||!sc.some(Boolean)?'':`<div class="num">${sc[side]}<small>ניצחונות</small></div>`);
   if(promo&&on===side){b.querySelectorAll('.num,.who').forEach(x=>x.remove());b.classList.add('choose');for(const m of promo){const x=btn('',()=>{promo=null;move(Chess.play(S,m))});x.setAttribute('aria-label',PNAME[m.pr]);x.innerHTML=piece(m.pr,!side,'');b.append(x)}b.append(btn('✕',()=>{promo=null;render()}));continue}
   if(isFree())continue;
+  if(throwBtn(side)){const t=btn(isAI(side)?'זרוק ליריב':'זרוק קוביות',()=>throwDice(side),{pri:true});t.classList.add('throw');t.dataset.side=side;b.append(t)}
   if((mine||(pend&&on===side))&&canUndo()){const u=btn('↶ בטל',undo);u.setAttribute('aria-label','בטל מהלך');b.append(u)}
   if(turnDone()&&on===side)b.append(btn('סיום תור',endTurn,{pri:true}));
   else if(mine&&UI.game==='bg'&&S.rolled&&!BG.legal(S).length)b.append(btn('סיום תור',passTurn,{pri:true}));
@@ -297,12 +299,10 @@ function clock(){const m=Math.floor(secs/60)%60,h=Math.floor(secs/3600),two=n=>S
 setInterval(()=>{if(!S||document.hidden||S.over||!$('home').hidden)return;secs++;clock();if(secs%5===0)store.set('tbl:time:'+key(),secs)},1000);
 
 function render(){layout();menu();clock();$('sub').textContent=GAMES[UI.game]+' · '+(UI.mode==='ai'?'מול המחשב, '+LEVELS[UI.level]:MODES.two);
- let go=-1;if(UI.game==='bg'&&seenKey()!==seen){go=S.start||S.opening?S.opSide:S.turn;const fresh=!S.used||!S.used.length;seen=seenKey();if(!fresh||calm()||isFree())go=-1}
+ let go=-1;if(UI.game==='bg'&&seenKey()!==seen){go=S.turn;const fresh=!S.used||!S.used.length;seen=seenKey();if(!fresh||calm()||isFree())go=-1}
  const bg=UI.game==='bg';if(go>=0)anim=anim||1;
  $('board').replaceChildren(bg?drawBG():drawGrid());changed();
- if(go>=0)startThrow(go);else if(!anim){$('fx').replaceChildren();if(bg)drawDice();
-  for(const side of[0,1])if(throwBtn(side)){const b=btn(isAI(side)?'זרוק ליריב':'זרוק קוביות',()=>throwDice(side),{pri:true}),low=side===lowSide();b.classList.add('throw');if(!low&&faceOff())b.classList.add('turned180');b.style.left=low?'69.3%':'22.2%';b.style.top='50%';
-   b.dataset.side=side;$('fx').append(b)}}
+ if(go>=0)startThrow(go);else if(!anim){$('fx').replaceChildren();if(bg)drawDice()}
  bars();result();
  const a=[];if(isFree()){if(bg)a.push(btn('זרוק',()=>{const n=BG.roll(S);n.start=false;n.turn=S.turn;commit(n)},{pri:true}));else if(sel!==null)a.push(btn('הסר כלי',()=>{const n=clone(S);n.b[sel]='';n.last=[];sel=null;commit(n)}));a.push(btn('בטל',undo,{off:!hist.length}))}
  a.push(btn('סובב לוח',()=>{if(anim)return;UI.flip=!UI.flip;render()}),confirmBtn(isFree()?'מחדש':'משחק חדש',newGame));$('actions').replaceChildren(...a);
