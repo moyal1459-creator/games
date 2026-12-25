@@ -127,6 +127,7 @@ function tapBG(t){if(anim)return;
   if(t===sel){if(n<4&&BG.groupReach(S,dist(sel),n+1).size){many=n+1;play('tap')}else sel=null;return render()}
   const path=(n>1?BG.groupReach(S,dist(sel),n):BG.reach(S,dist(sel))).get(dist(t));
   if(path){sel=null;return commit(path.reduce((st,m)=>BG.play(st,m),S))}}
+ else{const both=BG.closers(S).get(dist(t));if(both)return commit(both.reduce((st,m)=>BG.play(st,m),S))} /* nothing picked: a tap on the point itself closes it with two checkers */
  const was=sel;sel=ms.some(m=>m.f===dist(t))?t:null;if(sel!==null&&sel!==was)play('tap');render()}
 
 /* ---------- chess pieces: turned-wood shapes, drawn here ---------- */
@@ -160,7 +161,7 @@ function drawGrid(){const g=el('div','grid'),ms=myTurn()&&!isFree()?legalNow():[
 const W=560,CW=38,L=10,BARX=L+6*CW,BARW=36,OFFX=L+12*CW+BARW+8;let H=500,geo=null;
 function drawBG(){const flip=flipped(),colX=k=>L+k*CW+(k>=6?BARW:0),ms=!anim&&!isFree()&&myTurn()&&S.rolled?BG.legal(S):[],me=S.turn;
  const name=d=>d===25?'bar'+me:d===0?'off'+me:String(BG.idx(me,d)),froms=new Set(ms.map(m=>name(m.f))),picked=ms.find(m=>name(m.f)===sel),group=sel!==null?many:1;
- const tos=new Set(picked?[...(group>1?BG.groupReach(S,picked.f,group):BG.reach(S,picked.f)).keys()].map(name):[]);
+ const tos=new Set(picked?[...(group>1?BG.groupReach(S,picked.f,group):BG.reach(S,picked.f)).keys()].map(name):[]),close=new Set(sel===null&&ms.length?[...BG.closers(S).keys()].map(name):[]);
  const ball=SKINS[UI.skin][2];
  const disc=(x,y,side,at)=>ball?`<g data-at="${at}"><ellipse cx="${x+1}" cy="${y+3.5}" rx="16.5" ry="16" fill="rgba(0,0,0,.5)"/><image href="tex/b-${UI.skin}-${side}.webp" x="${x-17}" y="${y-17}" width="34" height="34"/></g>`:`<g data-at="${at}"><ellipse cx="${x+1}" cy="${y+3.5}" rx="17" ry="16.5" fill="rgba(0,0,0,.5)"/><circle cx="${x}" cy="${y+1.4}" r="16.5" style="fill:var(${side?'--k3':'--w3'})"/><circle cx="${x}" cy="${y}" r="16.3" fill="url(#d${side})"/><circle cx="${x}" cy="${y}" r="11.5" fill="none" style="stroke:var(${side?'--kr':'--wr'})" stroke-width="1.3"/><circle cx="${x}" cy="${y}" r="7.5" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.2"/><path d="M${x-12} ${y-7}A14 14 0 0 1 ${x-1} ${y-14}" fill="none" stroke="#fff" stroke-opacity="${side?.35:.85}" stroke-width="1.6" stroke-linecap="round"/></g>`;
  const halo=(x,y)=>`<circle cx="${x}" cy="${y}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="3.5"/>`;
@@ -172,6 +173,7 @@ function drawBG(){const flip=flipped(),colX=k=>L+k*CW+(k>=6?BARW:0),ms=!anim&&!i
   for(let j=0;j<n;j++)h+=disc(at(j,n).x,at(j,n).y,side,id+':'+j);
   if(sel===id)for(let j=n-1;j>=n-group;j--)h+=halo(at(j,n).x,at(j,n).y);
   else if(sel===null&&froms.has(id))h+=`<rect x="${x+7}" y="${top?2:H-7.5}" width="${CW-14}" height="5.5" rx="2.7" style="fill:var(--hl)"/>`;
+  if(close.has(id)){const q=base+dir*(16+n*33);for(const s of[-7,7])h+=`<circle cx="${cx+s}" cy="${q}" r="5.5" style="fill:var(--hl)" fill-opacity=".9" stroke="rgba(0,0,0,.6)" stroke-width="1.5"/>`}
   if(tos.has(id)){const q=base+dir*(18+Math.min(n*33,H*.43));h+=`<circle cx="${cx}" cy="${q}" r="11" style="fill:var(--hl)" stroke="rgba(0,0,0,.65)" stroke-width="2.5"/><circle cx="${cx}" cy="${q}" r="4" fill="rgba(0,0,0,.55)"/>`}
   h+='</g>'}
  for(const side of[0,1]){const low=side===lowSide(),id='bar'+side,n=S.bar[side],cx=BARX+BARW/2,dir=low?-1:1,at=(j,c)=>({x:cx,y:H/2+dir*(30+j*(c>1?Math.min(34,(H/2-60)/(c-1)):34))}); /* eaten checkers form a long column on the middle bar */
