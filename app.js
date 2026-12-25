@@ -26,7 +26,7 @@ const turnDone=()=>!!pend&&(S.turn!==pend.turn||!!S.over);
 const active=()=>pend?pend.turn:S.turn;
 /* backgammon: a fair draw picks who starts, and that player throws both dice and plays right away */
 function draw(s){s.start=false;delete s.op;delete s.tie;s.turn=fairDie()%2;return s}
-function fresh(){const s=engine().init();s.r=0;return UI.game==='bg'?draw(s):s}
+function fresh(){const s=engine().init();s.r=0;if(UI.game!=='bg')return s;draw(s);s.first={go:false,d:[0,0]};return s}
 function save(){store.set(key(),pend||S);saveUI()}
 function load(){stopAI();stopThrow();pend=null;sel=null;promo=null;hist=[];heard=null;S=store.get(key())||fresh();if(S.start)draw(S);S.opening=false;secs=store.get('tbl:time:'+key())||0;seen=seenKey();render();maybeAI()}
 function commit(n,record=true){if(record){hist.push(S);if(hist.length>200)hist.shift()}n.r=(S.r||0)+1;const ended=n.over&&!S.over;S=n;
@@ -41,7 +41,7 @@ function newGame(){stopAI();stopThrow();pend=null;sel=null;promo=null;hist=[];he
 function myTurn(){return !S.over&&!turnDone()&&(isFree()||!isAI(S.turn))}
 
 /* ---------- throwing: each player throws from his own side ---------- */
-const mayThrow=side=>UI.game==='bg'&&!anim&&!isFree()&&!S.over&&!S.rolled&&S.turn===side;
+const mayThrow=side=>UI.game==='bg'&&!anim&&!isFree()&&!S.over&&!S.first&&!S.rolled&&S.turn===side;
 const throwBtn=side=>mayThrow(side)&&(!isAI(side)||UI.throwAi);
 function throwDice(side){if(!mayThrow(side))return;sel=null;hist=[];const n=BG.roll(S);
  const st=store.get('tbl:dice')||[[0,0,0,0,0,0],[0,0,0,0,0,0]],got=[n.dice[0],n.dice[1]];for(const v of got)st[side][v-1]++;store.set('tbl:dice',st);
@@ -59,7 +59,7 @@ function local(job){const add=src=>new Promise((ok,no)=>{const s=el('script');s.
  localAI=localAI||add('bgnet.js').then(()=>add('ai.js'));return localAI.then(()=>AI.think(job))}
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function stopAI(){clearTimeout(aiTimer);aiRun++;plan=null;thinking=false}
-function maybeAI(){clearTimeout(aiTimer);const run=++aiRun;thinking=false;if(UI.mode!=='ai'||S.over||pend||!$('home').hidden)return;const me=1-UI.human;
+function maybeAI(){clearTimeout(aiTimer);const run=++aiRun;thinking=false;if(UI.mode!=='ai'||S.over||S.first||pend||!$('home').hidden)return;const me=1-UI.human;
  if(UI.game==='bg'&&!S.rolled){ /* its throw: by the player's button, or by itself */
   if(!UI.throwAi&&S.turn===me)aiTimer=setTimeout(()=>{if(run===aiRun)anim?maybeAI():throwDice(me)},700);return}
  if(S.turn!==me)return;
@@ -117,10 +117,11 @@ document.body.insertAdjacentHTML('beforeend',`<svg width="0" height="0" style="p
 const CROWN='<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M12 68L6 20l24 20L50 8l20 32 24-20-6 48Z" fill="var(--hl)" stroke="#3a2408" stroke-width="5" stroke-linejoin="round"/></svg>';
 
 /* ---------- boards ---------- */
-function drawGrid(){const g=el('div','grid'),ms=myTurn()&&!isFree()?legalNow():[],low=lowSide();
+function drawGrid(){const g=el('div','grid'+(UI.game==='ck'?' ck':'')),ms=myTurn()&&!isFree()?legalNow():[],low=lowSide();
+ const free=UI.game==='ck'&&sel===null&&S.chain<0?new Set(ms.map(m=>m.f)):new Set(); /* checkers: pieces that may move get a small bubble */
  const from=UI.game==='ck'&&S.chain>=0&&!isFree()?S.chain:sel,chk=UI.game==='ch'&&!isFree()&&Chess.inCheck(S,S.turn)?S.b.indexOf(S.turn?'k':'K'):-1;
  for(let v=0;v<64;v++){const i=flipped()?63-v:v,p=S.b[i],b=el('button'),dark=((i>>3)+(i&7))%2,to=ms.some(m=>m.f===from&&m.t===i);
-  b.className='sq'+(dark?' d':'')+(S.last.includes(i)?' last':'')+(from===i&&from!==null?' sel':'')+(to?' to'+(p?' full':''):'')+(chk===i?' chk':'');
+  b.className='sq'+(dark?' d':'')+(S.last.includes(i)?' last':'')+(from===i&&from!==null?' sel':'')+(to?' to'+(p?' full':''):'')+(chk===i?' chk':'')+(free.has(i)?' can':'');
   b.style.backgroundPosition=(i*37%100)+'% '+(i*61%100)+'%';b.dataset.i=i;
   let label='abcdefgh'[i&7]+(8-(i>>3));
   if(p){let side,h;if(UI.game==='ch'){side=col(p);h=piece(p.toLowerCase(),!side);label+=' '+PNAME[p.toLowerCase()]+' '+NAMES[side]}
@@ -246,6 +247,7 @@ function confirmBtn(text,fn){const armed=Date.now()<armedUntil;return btn(armed?
 const VAL={p:1,n:3,b:3,r:5,q:9},FULL={p:8,n:2,b:2,r:2,q:1};
 function hint(side){const on=active()===side,bg=UI.game==='bg';
  if(isFree())return'לוח חופשי';
+ if(S.first)return'קובעים מי מתחיל';
  if(S.over&&!pend)return S.over.w<0?'תיקו':S.over.w===side?'ניצחון!':'';
  if(!on)return isAI(side)?'רמה: '+LEVELS[UI.level]:'ממתין';
  if(anim)return'הקוביות באוויר...';
@@ -262,7 +264,7 @@ function took(side){ /* what this player has captured */
  if(UI.game!=='ch'||isFree())return'';let h='';const n={};for(const p of S.b)if(p)n[p]=(n[p]||0)+1;
  for(const t of'qrbnp'){const c=FULL[t]-(n[side?t.toUpperCase():t]||0);for(let i=0;i<c;i++)h+=piece(t,!!side,'')}return h?`<span class="took">${h}</span>`:''}
 function bars(){const low=lowSide(),sc=score(),on=active();
- for(const[id,side]of[['barTop',1-low],['barLow',low]]){const b=$(id),mine=!S.over&&!anim&&on===side&&!isAI(side);b.className='bar'+(on===side&&!S.over&&!isFree()?' on':'')+(id==='barTop'&&faceOff()?' turned':'');
+ for(const[id,side]of[['barTop',1-low],['barLow',low]]){const b=$(id),mine=!S.over&&!anim&&on===side&&!isAI(side);b.className='bar'+(on===side&&!S.over&&!S.first&&!isFree()?' on':'')+(id==='barTop'&&faceOff()?' turned':'');
   b.innerHTML=`<span class="chip disc ${side?'k':'w'}"></span><div class="who"><b>${isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side]}</b>${took(side)}<div class="hint">${hint(side)}</div></div>`+(isFree()||!sc.some(Boolean)?'':`<div class="num">${sc[side]}<small>ניצחונות</small></div>`);
   if(promo&&on===side){b.querySelectorAll('.num,.who').forEach(x=>x.remove());b.classList.add('choose');for(const m of promo){const x=btn('',()=>{promo=null;move(Chess.play(S,m))});x.setAttribute('aria-label',PNAME[m.pr]);x.innerHTML=piece(m.pr,!side,'');b.append(x)}b.append(btn('✕',()=>{promo=null;render()}));continue}
   if(isFree())continue;
@@ -272,6 +274,25 @@ function bars(){const low=lowSide(),sc=score(),on=active();
   else if(mine&&UI.game==='bg'&&S.rolled&&!BG.legal(S).length)b.append(btn('סיום תור',passTurn,{pri:true}));
   if(b.querySelectorAll('button').length>1)b.querySelectorAll('.num').forEach(x=>x.remove())}
  $('status').textContent=S.over?'המשחק נגמר':NAMES[on]+': '+hint(on)}
+/* before a backgammon game: who starts? one die each in a window of its own, or a quick draw. the higher die starts */
+let firstTimer=0,spinning=-1;
+function firstDie(side){const q=S.first;if(!q||!q.go||q.d[side]||spinning>=0)return;q.d[side]=fairDie();save();spinning=calm()?-1:side;sample(any('land'),.45);
+ firstUI();if(spinning>=0)setTimeout(()=>{spinning=-1;if(S.first===q){buzz(12);firstUI()}},950)}
+function startWith(side){const n=clone(S);delete n.first;n.turn=side;commit(n,false)}
+function firstUI(){clearTimeout(firstTimer);const f=$('first'),q=UI.game==='bg'&&!isFree()&&S.first;f.hidden=!q;if(!q){spinning=-1;return}
+ if(!q.go){const c=el('div','card','<h3>מי מתחיל?</h3><p>כל שחקן מטיל קובייה אחת, והגבוה מתחיל.</p>'),r=el('div','row');r.append(btn('הטלה',()=>{q.go=true;save();firstUI()},{pri:true}),btn('הגרלה מהירה',()=>startWith(S.turn)));c.append(r);return f.replaceChildren(c)}
+ const [a,b]=q.d,done=a&&b&&spinning<0,win=done&&a!==b?(a>b?0:1):-1,low=lowSide(),size=Math.round($('box').clientWidth*.17),zones=[1-low,low].map(side=>{
+  const z=el('div','zone'+(win===side?' win':'')+(side!==low&&faceOff()?' turned180':'')),v=q.d[side],name=isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side];
+  z.append(el('b','',name));const s=el('div','slot');s.style.width=s.style.height=size+'px';
+  if(v){const d=makeDie(v,size);s.append(d);if(spinning===side)d.cube.animate([{transform:cubeAt(size,v,1080,-720)},{transform:cubeAt(size,v,0,0)}],{duration:900,easing:'cubic-bezier(.15,.6,.3,1)'});else d.classList.add('rest')}
+  z.append(s);const say=t=>z.append(el('span','say',t));
+  if(!v&&!isAI(side))z.append(btn('הטל קובייה',()=>firstDie(side),{pri:true,off:spinning>=0}));
+  else say(win===side?(UI.mode==='ai'&&!isAI(side)?'אתה מתחיל!':'מתחיל!'):done&&a===b?'שוויון, מטילים שוב':'');
+  return z});
+ f.replaceChildren(zones[0],el('div','line'),zones[1]);
+ if(spinning>=0)return;const later=(ms,fn)=>{firstTimer=setTimeout(()=>{if(S.first===q)fn()},ms)};
+ if(win>=0)later(1700,()=>startWith(win));else if(done)later(1500,()=>{q.d=[0,0];save();firstUI()});
+ else if(UI.mode==='ai'&&q.d[UI.human]&&!q.d[1-UI.human])later(500,()=>firstDie(1-UI.human))}
 function result(){const r=$('result');r.hidden=!S.over||isFree()||!!pend||!!anim;if(r.hidden)return;
  const w=S.over.w,t=w<0?'תיקו':UI.mode==='ai'?(w===UI.human?'ניצחת!':'המחשב ניצח'):'ה'+NAMES[w]+' ניצח!',sc=score(),c=el('div','card',`<h3>${t}</h3><p>${S.over.t}<br>${NAMES[0]} ${sc[0]} · ${NAMES[1]} ${sc[1]}</p>`),row=el('div','row');
  if(faceOff()&&w===1-lowSide())c.classList.add('turned180');row.append(btn('משחק נוסף',newGame,{pri:true}),btn('מסך ראשי',home));c.append(row);r.replaceChildren(c)}
@@ -296,14 +317,14 @@ function menu(){$('games').replaceChildren(...seg(GAMES,'game',()=>drawer(false)
  o.push(check('צלילים','sound'),check('רטט','vib'),btn('אפס ניצחונות',()=>{store.set('tbl:score:'+key(),[0,0]);render()},{off:!score().some(Boolean)}),btn('מסך ראשי',()=>{drawer(false);home()}));$('opts').replaceChildren(...o);
  $('diceBox').hidden=UI.game!=='bg';if(UI.game==='bg'&&!$('stats').querySelector('.res'))stats()}
 function clock(){const m=Math.floor(secs/60)%60,h=Math.floor(secs/3600),two=n=>String(n).padStart(2,'0');$('clock').textContent=(h?h+':':'')+two(m)+':'+two(secs%60)}
-setInterval(()=>{if(!S||document.hidden||S.over||!$('home').hidden)return;secs++;clock();if(secs%5===0)store.set('tbl:time:'+key(),secs)},1000);
+setInterval(()=>{if(!S||document.hidden||S.over||(S.first&&UI.game==='bg')||!$('home').hidden)return;secs++;clock();if(secs%5===0)store.set('tbl:time:'+key(),secs)},1000);
 
 function render(){layout();menu();clock();$('sub').textContent=GAMES[UI.game]+' · '+(UI.mode==='ai'?'מול המחשב, '+LEVELS[UI.level]:MODES.two);
  let go=-1;if(UI.game==='bg'&&seenKey()!==seen){go=S.turn;const fresh=!S.used||!S.used.length;seen=seenKey();if(!fresh||calm()||isFree())go=-1}
  const bg=UI.game==='bg';if(go>=0)anim=anim||1;
  $('board').replaceChildren(bg?drawBG():drawGrid());changed();
  if(go>=0)startThrow(go);else if(!anim){$('fx').replaceChildren();if(bg)drawDice()}
- bars();result();
+ bars();firstUI();result();
  const a=[];if(isFree()){if(bg)a.push(btn('זרוק',()=>{const n=BG.roll(S);n.start=false;n.turn=S.turn;commit(n)},{pri:true}));else if(sel!==null)a.push(btn('הסר כלי',()=>{const n=clone(S);n.b[sel]='';n.last=[];sel=null;commit(n)}));a.push(btn('בטל',undo,{off:!hist.length}))}
  a.push(btn('סובב לוח',()=>{if(anim)return;UI.flip=!UI.flip;render()}),confirmBtn(isFree()?'מחדש':'משחק חדש',newGame));$('actions').replaceChildren(...a);
  autoEnd()}
@@ -320,7 +341,7 @@ function home(){stopAI();const h=$('home');h.hidden=false;const m=el('div','hm',
  const box=(t,items,cls)=>{const d=el('div','',`<h2>${t}</h2>`),s=el('div',cls);s.append(...items);d.append(s);return d};
  m.append(g,box('עם מי משחקים',seg(MODES,'mode',home),'seg two'));if(UI.mode==='ai')m.append(box('רמת המחשב',seg(LEVELS,'level',home),'seg two'));
  const sk=el('div');sk.id='skins';sk.append(...skinButtons());sk.querySelectorAll('button').forEach(b=>b.addEventListener('click',home));const d=el('div','','<h2>עיצוב</h2>');d.append(sk);
- const on=(S.r||0)>0&&!S.over,go=btn(on?'המשך משחק':'התחל משחק',()=>{leaveHome();if(S.over)newGame();else{render();maybeAI()}},{pri:true});go.classList.add('go');m.append(d,go);
+ const on=(S.r||0)>0&&!S.over&&!(S.first&&UI.game==='bg'),go=btn(on?'המשך משחק':'התחל משחק',()=>{leaveHome();if(S.over)newGame();else{render();maybeAI()}},{pri:true});go.classList.add('go');m.append(d,go);
  if(on)m.append(btn('משחק חדש מההתחלה',()=>{leaveHome();newGame()}));
  const top=h.scrollTop;h.replaceChildren(m);h.scrollTop=top}
 
