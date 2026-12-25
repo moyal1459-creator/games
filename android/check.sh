@@ -3,6 +3,8 @@ mkdir -p screens
 P=com.threewinone.boardgames.demo
 again() { for i in 1 2 3 4 5 6; do "$@" && return 0; sleep 5; adb wait-for-device; done; return 1; }
 shot() { again adb shell screencap -p /sdcard/s.png && again adb pull /sdcard/s.png screens/$1.png; }
+adb shell settings put global hide_error_dialogs 1
+sleep 30
 again adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 again adb shell am start -W -n $P/com.threewinone.boardgames.MainActivity
 sleep 20

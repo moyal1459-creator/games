@@ -1,5 +1,6 @@
 name: android
 on: { push: { branches: [play-store] }, workflow_dispatch: {} }
+concurrency: { group: android, cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
   build:
