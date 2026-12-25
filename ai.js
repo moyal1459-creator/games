@@ -240,7 +240,7 @@ const Back=(()=>{
  const h=new Float32Array(NH),o=[0,0,0];
  /* x = the side that just moved, y = the side about to roll. [0]=off, 1..24, [25]=bar */
  function add(k,v){const s=k*NH;for(let j=0;j<NH;j++)h[j]+=v*W1[s+j]}
- function value(x,y){if(x[0]===15)return y[0]?1:2;h.set(B1);
+ function value(x,y){if(x[0]===15)return y[0]?1:y[19]+y[20]+y[21]+y[22]+y[23]+y[24]+y[25]?3:2;h.set(B1);
   for(let s=0;s<2;s++){const a=s?y:x,b=s*99;let pip=0;for(let d=1;d<=24;d++){const c=a[d];if(!c)continue;pip+=d*c;const k=b+(d-1)*4;if(c===1)add(k,1);else{add(k+1,1);if(c>2)add(k+2,1);if(c>3)add(k+3,(c-3)*.5)}}
    if(a[25]){add(b+96,a[25]*.5);pip+=25*a[25]}if(a[0])add(b+97,a[0]/15);add(b+98,pip/167)}
   o[0]=B2[0];o[1]=B2[1];o[2]=B2[2];for(let j=0;j<NH;j++){const q=h[j]/(1+Math.abs(h[j]));o[0]+=q*W2[j*3];o[1]+=q*W2[j*3+1];o[2]+=q*W2[j*3+2]}

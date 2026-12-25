@@ -106,9 +106,13 @@ const BG={
   return out},
  /* one throw of both dice. every die is an independent draw, exactly 1/6 per face */
  roll(s){const n=clone(s),a=fairDie(),b=fairDie();n.dice=a===b?[a,a,a,a]:[a,b];return this.rolled(n)},
+ /* turkish mars: the loser took nothing out and still has a checker on the bar or in the winner's home */
+ stuck(s,l){if(s.bar[l])return true;for(let d=19;d<=24;d++)if(this.cnt(s,l,d))return true;return false},
+ /* wins that a finished game is worth */
+ worth(over){return over.t.startsWith('מארס טורקי')?3:over.t.startsWith('מארס')?2:1},
  rolled(n){n.used=[];n.rolled=true;n.last=[];n.roll=(n.roll||0)+1;return n},
  play(s,m){const n=this.move(s,m);n.used.push(m.die);n.last=(s.last||[]).concat(m.t?this.idx(s.turn,m.t):[]);
-  if(n.off[s.turn]===15){const l=1-s.turn;n.over={w:s.turn,t:n.off[l]?'כל הכלים בחוץ':'מארס!'}}
+  if(n.off[s.turn]===15){const l=1-s.turn;n.over={w:s.turn,t:n.off[l]?'כל הכלים בחוץ':this.stuck(n,l)?'מארס טורקי!':'מארס!'}}
   return n},
  end(s){const n=clone(s);n.turn=1-n.turn;n.dice=[];n.used=[];n.rolled=false;return n},
  /* the position as the computer player sees it: [0]=off, 1..24, [25]=bar, each side in its own direction */
