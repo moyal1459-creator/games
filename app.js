@@ -9,7 +9,7 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){retu
 
 /* ---------- state ---------- */
 let UI={game:'bg',mode:'two',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true,vib:true,face:true,skin:'salon',throwAi:false,match:0,clock:0};
-let S,hist=[],sel=null,pairSel=null,promo=null,anim=0,seen='';
+let S,hist=[],sel=null,many=1,promo=null,anim=0,seen='';
 let pend=null; /* chess and checkers: the position before the move, until "end turn" is pressed */
 let secs=0;
 const engine=()=>UI.game==='ch'?Chess:UI.game==='ck'?Check:BG;
@@ -109,10 +109,10 @@ function tapBG(t){if(anim)return;
   n.over=null;sel=null;return commit(n)}
  if(!myTurn()||!S.rolled)return;
  const ms=BG.legal(S),me=S.turn,dist=x=>x==='bar'+me?25:x==='off'+me?0:/^\d+$/.test(x)?(me?24-+x:+x+1):-1;
- const pair=sel!==null&&pairSel===sel;pairSel=null;
+ const n=many;many=1; /* on doubles every further tap on the stack adds a checker, up to four */
  if(sel!==null){
-  if(t===sel){if(pair){sel=null;return render()}if(BG.pairReach(S,dist(sel)).size){pairSel=sel;play('tap');return render()}}
-  const path=(pair?BG.pairReach(S,dist(sel)):BG.reach(S,dist(sel))).get(dist(t));
+  if(t===sel){if(n<4&&BG.groupReach(S,dist(sel),n+1).size){many=n+1;play('tap')}else sel=null;return render()}
+  const path=(n>1?BG.groupReach(S,dist(sel),n):BG.reach(S,dist(sel))).get(dist(t));
   if(path){sel=null;return commit(path.reduce((st,m)=>BG.play(st,m),S))}}
  const was=sel;sel=ms.some(m=>m.f===dist(t))?t:null;if(sel!==null&&sel!==was)play('tap');render()}
 
@@ -146,8 +146,8 @@ function drawGrid(){const g=el('div','grid'),ms=myTurn()&&!isFree()?legalNow():[
 
 const W=560,CW=38,L=10,BARX=L+6*CW,BARW=36,OFFX=L+12*CW+BARW+8;let H=500,geo=null;
 function drawBG(){const flip=flipped(),colX=k=>L+k*CW+(k>=6?BARW:0),ms=!anim&&!isFree()&&myTurn()&&S.rolled?BG.legal(S):[],me=S.turn;
- const name=d=>d===25?'bar'+me:d===0?'off'+me:String(BG.idx(me,d)),froms=new Set(ms.map(m=>name(m.f))),picked=ms.find(m=>name(m.f)===sel),pair=sel!==null&&pairSel===sel;
- const tos=new Set(picked?[...(pair?BG.pairReach(S,picked.f):BG.reach(S,picked.f)).keys()].map(name):[]);
+ const name=d=>d===25?'bar'+me:d===0?'off'+me:String(BG.idx(me,d)),froms=new Set(ms.map(m=>name(m.f))),picked=ms.find(m=>name(m.f)===sel),group=sel!==null?many:1;
+ const tos=new Set(picked?[...(group>1?BG.groupReach(S,picked.f,group):BG.reach(S,picked.f)).keys()].map(name):[]);
  const disc=(x,y,side,at)=>`<g data-at="${at}"><ellipse cx="${x+1}" cy="${y+3.5}" rx="17" ry="16.5" fill="rgba(0,0,0,.5)"/><circle cx="${x}" cy="${y+1.4}" r="16.5" style="fill:var(${side?'--k3':'--w3'})"/><circle cx="${x}" cy="${y}" r="16.3" fill="url(#d${side})"/><circle cx="${x}" cy="${y}" r="11.5" fill="none" style="stroke:var(${side?'--kr':'--wr'})" stroke-width="1.3"/><circle cx="${x}" cy="${y}" r="7.5" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.2"/><path d="M${x-12} ${y-7}A14 14 0 0 1 ${x-1} ${y-14}" fill="none" stroke="#fff" stroke-opacity="${side?.35:.85}" stroke-width="1.6" stroke-linecap="round"/></g>`;
  const halo=(x,y)=>`<circle cx="${x}" cy="${y}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="3.5"/>`;
  geo={}; /* where each stack stands: used to slide checkers */
@@ -156,14 +156,14 @@ function drawBG(){const flip=flipped(),colX=k=>L+k*CW+(k>=6?BARW:0),ms=!anim&&!i
   const at=(j,c)=>({x:cx,y:base+dir*(18+j*(c>1?Math.min(33,(H*.43-18)/(c-1)):33))});geo[id]=at;
   h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="נקודה ${i+1}: ${n?n+' '+NAMES[side]:'ריקה'}"><polygon points="${x+2},${base} ${x+CW-2},${base} ${cx},${base+dir*Math.round(H*.385)}" fill="url(#${(k+(top?1:0))%2?'ptA':'ptB'})" style="stroke:var(--g2)" stroke-width="1.1" stroke-linejoin="round"/><path d="M${x+8} ${base}L${cx} ${base+dir*H*.31}L${x+CW-8} ${base}" fill="none" stroke="#fff" stroke-opacity=".13"/><rect x="${x}" y="${top?10:H/2+14}" width="${CW}" height="${H/2-24}" fill="transparent"/>`;
   for(let j=0;j<n;j++)h+=disc(at(j,n).x,at(j,n).y,side,id+':'+j);
-  if(sel===id)for(let j=n-1;j>=n-(pair?2:1);j--)h+=halo(at(j,n).x,at(j,n).y);
+  if(sel===id)for(let j=n-1;j>=n-group;j--)h+=halo(at(j,n).x,at(j,n).y);
   else if(sel===null&&froms.has(id))h+=`<rect x="${x+7}" y="${top?2:H-7.5}" width="${CW-14}" height="5.5" rx="2.7" style="fill:var(--hl)"/>`;
   if(tos.has(id)){const q=base+dir*(18+Math.min(n*33,H*.43));h+=`<circle cx="${cx}" cy="${q}" r="11" style="fill:var(--hl)" stroke="rgba(0,0,0,.65)" stroke-width="2.5"/><circle cx="${cx}" cy="${q}" r="4" fill="rgba(0,0,0,.55)"/>`}
   h+='</g>'}
  for(const side of[0,1]){const low=side===lowSide(),id='bar'+side,n=S.bar[side],cx=BARX+BARW/2,dir=low?-1:1,at=(j,c)=>({x:cx,y:H/2+dir*(30+j*(c>1?Math.min(34,(H/2-60)/(c-1)):34))}); /* eaten checkers form a long column on the middle bar */
   geo[id]=at;h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="אמצע, ${n} ${NAMES[side]}"><rect x="${BARX}" y="${low?10:H/2+10}" width="${BARW}" height="${H/2-20}" fill="transparent"/>`;
   for(let j=0;j<n;j++)h+=disc(at(j,n).x,at(j,n).y,side,id+':'+j);
-  if(n&&(sel===id||(sel===null&&froms.has(id))))for(let j=n-1;j>=n-(sel===id&&pair?2:1);j--)h+=halo(at(j,n).x,at(j,n).y);
+  if(n&&(sel===id||(sel===null&&froms.has(id))))for(let j=n-1;j>=n-(sel===id?group:1);j--)h+=halo(at(j,n).x,at(j,n).y);
   h+='</g>';
   const oy=low?H/2+10:10,oid='off'+side,ow=W-OFFX-8;geo[oid]=()=>({x:OFFX+ow/2,y:low?H-30:30});
   h+=`<g data-p="${oid}" tabindex="0" role="button" aria-label="בחוץ, ${S.off[side]} ${NAMES[side]}"><rect x="${OFFX}" y="${oy}" width="${ow}" height="${H/2-20}" rx="6" fill="rgba(0,0,0,.5)" style="stroke:var(${tos.has(oid)?'--hl':'--g3'})" stroke-width="${tos.has(oid)?4:1}"/>`;
@@ -188,7 +188,7 @@ function changed(){const bg=UI.game==='bg',was=heard,k=key();heard={k,s:S,over:!
    for(const[id,x,y]of all){for(let j=y;j<x;j++)src.push([id,j,x]);for(let j=x;j<y;j++)dst.push([id,j,y])}
    if(S.bar[side]>a.bar[side])took=true;src.forEach((f,i)=>{if(dst[i])slides.push([f,dst[i]])})}moved=slides.length>0}
  else if(S.b.join()!==a.b.join()){const f=S.last[S.last.length-2],t=S.last[S.last.length-1];if(f!==undefined)slides.push([f,t]);moved=true;took=S.b.filter(Boolean).length<a.b.filter(Boolean).length}
- if(moved){play(took?'take':'move');if(!took&&slides.length>1)sample(any('wood'),.11,.8);buzz(took?[14,40,18]:9)}
+ if(moved){play(took?'take':'move');if(!took)for(let i=1;i<slides.length;i++)sample(any('wood'),i*.1,.8);buzz(took?[14,40,18]:9)}
  if(!calm()&&was.low===heard.low)for(const[f,t]of slides){
   if(bg){const g=$('board').querySelector(`[data-at="${t[0]}:${t[1]}"]`);if(!g)continue;const p=geo[f[0]](f[1],f[2]),q=geo[t[0]](t[1],t[2]);g.closest('[data-p]').parentNode.append(g.closest('[data-p]'));
    g.animate([{transform:`translate(${p.x-q.x}px,${p.y-q.y}px)`},{transform:'none'}],{duration:300,easing:'cubic-bezier(.3,.1,.2,1)'})}
@@ -267,7 +267,7 @@ function hint(side){const on=active()===side,bg=UI.game==='bg';
  if(anim)return'הקוביות באוויר...';
  if(isAI(side))return bg&&!S.rolled&&UI.throwAi?'זרוק בשבילו':thinking?'חושב...':'משחק...';
  if(bg){if(!S.rolled)return S.roll?'תורך לזרוק':'אתה מתחיל, זרוק';const left=BG.legal(S).length;if(!left)return S.used.length?'סיימת, התור עובר':'אין מהלך, התור עובר';
-  if(sel!==null&&S.dice.length===4){if(pairSel===sel)return'נבחרו 2 כלים';if(BG.pairReach(S,sel[0]==='b'?25:S.turn?24-+sel:+sel+1).size)return'עוד לחיצה: 2 כלים'}
+  if(sel!==null&&S.dice.length===4){const more=many<4&&BG.groupReach(S,sel[0]==='b'?25:S.turn?24-+sel:+sel+1,many+1).size;if(more)return'עוד לחיצה: '+(many+1)+' כלים';if(many>1)return'נבחרו '+many+' כלים'}
   return S.dice.length===4?'דאבל! נשארו '+(4-S.used.length):'תורך לשחק'}
  if(promo)return'בחר כלי';
  if(turnDone()&&clk)return S.over?S.over.t:'שיחקת';

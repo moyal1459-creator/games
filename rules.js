@@ -137,10 +137,10 @@ const BG={
    for(const n of next)if(!out.has(n.at))out.set(n.at,n.path);
    layer=next}
   return out},
- /* doubles: two checkers from the same square travel together. destination -> list of single moves */
- pairReach(s,from){const out=new Map();if(s.dice.length!==4||(from===25?s.bar[s.turn]:this.cnt(s,s.turn,from))<2)return out;
+ /* doubles: n checkers (2 to 4) from the same square travel together. destination -> list of single moves */
+ groupReach(s,from,n){const out=new Map();if(s.dice.length!==4||(from===25?s.bar[s.turn]:this.cnt(s,s.turn,from))<n)return out;
   let st=s,at=from,path=[];
-  while(at!==0){let to;for(let k=0;k<2;k++){const m=this.legal(st).find(x=>x.f===at);if(!m)return out;st=this.play(st,m);path=path.concat(m);to=m.t}
+  while(at!==0){let to;for(let k=0;k<n;k++){const m=this.legal(st).find(x=>x.f===at);if(!m)return out;st=this.play(st,m);path=path.concat(m);to=m.t}
    at=to;out.set(at,path)}
   return out}
 };
