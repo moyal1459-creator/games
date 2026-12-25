@@ -2,7 +2,8 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const GAMES={bg:'שש-בש',ch:'שחמט',ck:'דמקה'},MODES={two:'שני שחקנים',ai:'מול המחשב'},LEVELS={1:'חלש',2:'בינוני',3:'חזק',4:'אלוף'},NAMES=['לבן','שחור'];
-const SKINS={salon:['מהגוני',0],emerald:['אזמרגד',0],royal:['ספיר מלכותי',0],marble:['שיש וזהב',1],ruby:['אודם',0],onyx:['אוניקס וזהב',0]};
+const SKINS={salon:['מהגוני',0],emerald:['אזמרגד',0],royal:['ספיר מלכותי',0],marble:['שיש וזהב',1],ruby:['אודם',0],onyx:['אוניקס וזהב',0],
+ foot:['כדורגל',0,1],bask:['כדורסל',0,1],vol:['כדורעף',0,1],ten:['טניס',0,1],base:['בייסבול',0,1],ice:['הוקי קרח',1,1]}; /* name, stone sound, sports */
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!==undefined)e.innerHTML=html;return e};
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -148,7 +149,8 @@ const W=560,CW=38,L=10,BARX=L+6*CW,BARW=36,OFFX=L+12*CW+BARW+8;let H=500,geo=nul
 function drawBG(){const flip=flipped(),colX=k=>L+k*CW+(k>=6?BARW:0),ms=!anim&&!isFree()&&myTurn()&&S.rolled?BG.legal(S):[],me=S.turn;
  const name=d=>d===25?'bar'+me:d===0?'off'+me:String(BG.idx(me,d)),froms=new Set(ms.map(m=>name(m.f))),picked=ms.find(m=>name(m.f)===sel),group=sel!==null?many:1;
  const tos=new Set(picked?[...(group>1?BG.groupReach(S,picked.f,group):BG.reach(S,picked.f)).keys()].map(name):[]);
- const disc=(x,y,side,at)=>`<g data-at="${at}"><ellipse cx="${x+1}" cy="${y+3.5}" rx="17" ry="16.5" fill="rgba(0,0,0,.5)"/><circle cx="${x}" cy="${y+1.4}" r="16.5" style="fill:var(${side?'--k3':'--w3'})"/><circle cx="${x}" cy="${y}" r="16.3" fill="url(#d${side})"/><circle cx="${x}" cy="${y}" r="11.5" fill="none" style="stroke:var(${side?'--kr':'--wr'})" stroke-width="1.3"/><circle cx="${x}" cy="${y}" r="7.5" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.2"/><path d="M${x-12} ${y-7}A14 14 0 0 1 ${x-1} ${y-14}" fill="none" stroke="#fff" stroke-opacity="${side?.35:.85}" stroke-width="1.6" stroke-linecap="round"/></g>`;
+ const ball=SKINS[UI.skin][2];
+ const disc=(x,y,side,at)=>ball?`<g data-at="${at}"><ellipse cx="${x+1}" cy="${y+3.5}" rx="16.5" ry="16" fill="rgba(0,0,0,.5)"/><image href="tex/b-${UI.skin}-${side}.webp" x="${x-17}" y="${y-17}" width="34" height="34"/></g>`:`<g data-at="${at}"><ellipse cx="${x+1}" cy="${y+3.5}" rx="17" ry="16.5" fill="rgba(0,0,0,.5)"/><circle cx="${x}" cy="${y+1.4}" r="16.5" style="fill:var(${side?'--k3':'--w3'})"/><circle cx="${x}" cy="${y}" r="16.3" fill="url(#d${side})"/><circle cx="${x}" cy="${y}" r="11.5" fill="none" style="stroke:var(${side?'--kr':'--wr'})" stroke-width="1.3"/><circle cx="${x}" cy="${y}" r="7.5" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.2"/><path d="M${x-12} ${y-7}A14 14 0 0 1 ${x-1} ${y-14}" fill="none" stroke="#fff" stroke-opacity="${side?.35:.85}" stroke-width="1.6" stroke-linecap="round"/></g>`;
  const halo=(x,y)=>`<circle cx="${x}" cy="${y}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="3.5"/>`;
  geo={}; /* where each stack stands: used to slide checkers */
  let h=`<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="לוח שש-בש"><g style="stroke:var(--g3);fill:var(--g2)"><rect x="${BARX+BARW/2-7}" y="${H*.25-16}" width="14" height="32" rx="3"/><rect x="${BARX+BARW/2-7}" y="${H*.75-16}" width="14" height="32" rx="3"/><path d="M${BARX+BARW/2} ${H*.25-16}v32M${BARX+BARW/2} ${H*.75-16}v32" stroke-opacity=".7"/></g>`;
@@ -317,9 +319,9 @@ function check(text,k){const l=el('label'),i=el('input');i.type='checkbox';i.che
 function drawer(open){$('side').classList.toggle('open',open)}
 function change(k,v){if(UI[k]===v)return;stopAI();UI[k]=v;if(k!=='level')UI.flip=false;saveUI();k==='level'?(render(),maybeAI()):load()}
 const seg=(map,k,after)=>Object.entries(map).map(([v,t])=>{const val=/^\d$/.test(v)?+v:v;return btn(t,()=>{change(k,val);if(after)after()},{pressed:UI[k]===val})});
-const TX={salon:['mahogany','l-cream','maple'],emerald:['walnut','l-green','maple'],royal:['navy','l-navy','m-white'],marble:['m-black','m-white','m-black'],ruby:['rosso','l-wine','maple'],onyx:['ebony','l-black','l-cream']};
+const TX={salon:['mahogany','l-cream','maple'],emerald:['walnut','l-green','maple'],royal:['navy','l-navy','m-white'],marble:['m-black','m-white','m-black'],ruby:['rosso','l-wine','maple'],onyx:['ebony','l-black','l-cream']};for(const k in SKINS)if(SKINS[k][2])TX[k]=['b-'+k+'-0','s-'+k,'b-'+k+'-1'];
 function skinButtons(){return Object.entries(SKINS).map(([k,[t]])=>{const b=btn('',()=>{UI.skin=k;saveUI();skin();render();play('move')},{pressed:UI.skin===k});b.innerHTML=`<span class="sw">${TX[k].map(x=>`<i style="background-image:url(tex/${x}.webp)"></i>`).join('')}</span><span>${t}</span>`;return b})}
-function skin(){if(!SKINS[UI.skin])UI.skin='salon';document.documentElement.dataset.skin=UI.skin}
+function skin(){if(!SKINS[UI.skin])UI.skin='salon';const r=document.documentElement;r.dataset.skin=UI.skin;r.toggleAttribute('data-sport',!!SKINS[UI.skin][2])}
 function stats(){const st=store.get('tbl:dice')||[[0,0,0,0,0,0],[0,0,0,0,0,0]],sum=a=>a.reduce((x,y)=>x+y,0),pc=a=>a.map(v=>`<td>${sum(a)?Math.round(v/sum(a)*100)+'%':'-'}</td>`).join('');
  const d=$('stats');d.innerHTML=`<table><tr><th></th>${[1,2,3,4,5,6].map(n=>`<th>${n}</th>`).join('')}</tr>${[0,1].map(s=>`<tr><th>${NAMES[s]}</th>${pc(st[s])}</tr>`).join('')}</table><p>${sum(st[0])+sum(st[1])} קוביות נזרקו עד עכשיו. לכל מספר סיכוי שווה של 16.7%, ואף אחד לא רואה את התוצאה מראש, גם לא המחשב.</p>`;
  d.append(btn('בדוק עכשיו 60,000 זריקות',()=>{const c=[0,0,0,0,0,0];for(let i=0;i<60000;i++)c[fairDie()-1]++;const p=el('p');p.textContent=c.map((v,i)=>(i+1)+': '+(v/600).toFixed(1)+'%').join(' · ');d.querySelectorAll('.res').forEach(x=>x.remove());p.className='res';d.append(p)}))}
