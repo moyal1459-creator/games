@@ -8,6 +8,18 @@ const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!==undefined)e.innerHTML=html;return e};
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
+/* ---------- shop: exists only inside the Android app, which provides window.Shop. on the web the paid skins are not shown ---------- */
+const Shop=window.Shop||null,ask4=(f,d)=>{try{return JSON.parse(Shop[f]())}catch(e){return d}};
+let owned=new Set(Shop?ask4('owned',[]):[]),prices=Shop?ask4('prices',{}):{},trial=null; /* trial: a locked skin being looked at */
+const ALL='skins_sport',unlocked=k=>!SKINS[k][2]||owned.has('skin_'+k)||owned.has(ALL);
+function tryOn(k){const back=trial?trial.back:UI.skin;trial={k,back};UI.skin=k;skin();drawer(false);if(!$('home').hidden)leaveHome();render();maybeAI();shopBar()}
+function endTrial(){if(!trial)return;UI.skin=trial.back;trial=null;skin();shopBar()}
+function shopBar(note){const b=$('shop');b.hidden=!trial;if(!trial)return;const p=prices['skin_'+trial.k],all=prices[ALL],r=el('div','row');
+ if(p)r.append(btn('קנייה '+p,()=>Shop.buy('skin_'+trial.k),{pri:true}));if(all)r.append(btn('כל ענפי הספורט '+all,()=>Shop.buy(ALL)));
+ r.append(btn('חזרה',()=>{endTrial();home()}));b.replaceChildren(el('div','say',note||(p?'תצוגה מקדימה: '+SKINS[trial.k][0]:'החנות לא זמינה כרגע')),r)}
+/* called by the app when prices arrive or a purchase changes */
+window.shopChanged=note=>{owned=new Set(ask4('owned',[]));prices=ask4('prices',{});if(trial&&unlocked(trial.k)){trial=null;saveUI();play('win')}skin();shopBar(note);if(!$('home').hidden)home();else render()};
+
 /* ---------- state ---------- */
 let UI={game:'bg',mode:'two',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true,vib:true,face:true,skin:'salon',throwAi:false,match:0,clock:0};
 let S,hist=[],sel=null,many=1,promo=null,anim=0,seen='';
@@ -18,7 +30,7 @@ const ckOpts=()=>({force:UI.force,fly:UI.fly,back:UI.back});
 const legalNow=()=>UI.game==='ck'?Check.legal(S,ckOpts()):engine().legal(S);
 const isFree=()=>UI.mode==='two'&&UI.free,isAI=side=>UI.mode==='ai'&&side!==UI.human;
 const key=()=>'tbl:'+UI.game+':'+UI.mode+(isFree()?':free':'');
-const saveUI=()=>store.set('tbl:ui',UI);
+const saveUI=()=>store.set('tbl:ui',trial?{...UI,skin:trial.back}:UI);
 const seenKey=()=>String(S.roll||0);
 const flipped=()=>(UI.mode==='ai'&&UI.human===1)!==UI.flip;
 const lowSide=()=>flipped()?1:0;               /* who sits at the bottom of the screen */
@@ -296,7 +308,7 @@ let firstTimer=0,spinning=-1;
 function firstDie(side){const q=S.first;if(!q||!q.go||q.d[side]||spinning>=0)return;q.d[side]=fairDie();save();spinning=calm()?-1:side;sample(any('land'),.45);
  firstUI();if(spinning>=0)setTimeout(()=>{spinning=-1;if(S.first===q){buzz(12);firstUI()}},950)}
 function startWith(side){const n=clone(S);delete n.first;n.turn=side;commit(n,false)}
-function firstUI(){clearTimeout(firstTimer);const f=$('first'),q=UI.game==='bg'&&!isFree()&&S.first;f.hidden=!q;if(!q){spinning=-1;return}
+function firstUI(){clearTimeout(firstTimer);const f=$('first'),q=UI.game==='bg'&&!isFree()&&!trial&&S.first;f.hidden=!q;if(!q){spinning=-1;return}
  if(!q.go){const c=el('div','card','<h3>מי מתחיל?</h3><p>כל שחקן מטיל קובייה אחת, והגבוה מתחיל.</p>'),r=el('div','row');r.append(btn('הטלה',()=>{q.go=true;save();firstUI()},{pri:true}),btn('הגרלה מהירה',()=>startWith(S.turn)));c.append(r);return f.replaceChildren(c)}
  const [a,b]=q.d,done=a&&b&&spinning<0,win=done&&a!==b?(a>b?0:1):-1,low=lowSide(),size=Math.round($('box').clientWidth*.17),zones=[1-low,low].map(side=>{
   const z=el('div','zone'+(win===side?' win':'')+(side!==low&&faceOff()?' turned180':'')),v=q.d[side],name=isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side];
@@ -320,8 +332,11 @@ function drawer(open){$('side').classList.toggle('open',open)}
 function change(k,v){if(UI[k]===v)return;stopAI();UI[k]=v;if(k!=='level')UI.flip=false;saveUI();k==='level'?(render(),maybeAI()):load()}
 const seg=(map,k,after)=>Object.entries(map).map(([v,t])=>{const val=/^\d$/.test(v)?+v:v;return btn(t,()=>{change(k,val);if(after)after()},{pressed:UI[k]===val})});
 const TX={salon:['mahogany','l-cream','maple'],emerald:['walnut','l-green','maple'],royal:['navy','l-navy','m-white'],marble:['m-black','m-white','m-black'],ruby:['rosso','l-wine','maple'],onyx:['ebony','l-black','l-cream']};for(const k in SKINS)if(SKINS[k][2])TX[k]=['b-'+k+'-0','s-'+k,'b-'+k+'-1'];
-function skinButtons(){return Object.entries(SKINS).map(([k,[t]])=>{const b=btn('',()=>{UI.skin=k;saveUI();skin();render();play('move')},{pressed:UI.skin===k});b.innerHTML=`<span class="sw">${TX[k].map(x=>`<i style="background-image:url(tex/${x}.webp)"></i>`).join('')}</span><span>${t}</span>`;return b})}
-function skin(){if(!SKINS[UI.skin])UI.skin='salon';const r=document.documentElement;r.dataset.skin=UI.skin;r.toggleAttribute('data-sport',!!SKINS[UI.skin][2])}
+const LOCK='<svg class="lock" viewBox="0 0 20 20" aria-label="נעול"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>';
+function skinButtons(){return Object.entries(SKINS).filter(([,s])=>!s[2]||Shop).map(([k,[t]])=>{const b=btn('',()=>{if(!unlocked(k))return tryOn(k);if(trial)endTrial();UI.skin=k;saveUI();skin();render();play('move')},{pressed:UI.skin===k});b.innerHTML=`<span class="sw">${TX[k].map(x=>`<i${SKINS[k][2]?' class="'+x[0]+'"':''} style="background-image:url(tex/${x}.webp)"></i>`).join('')}</span><span>${unlocked(k)?'':LOCK}${t}</span>`;return b})}
+/* players are called by the colour of their pieces in each skin */
+const TEAM={royal:['לבן','כחול'],onyx:['זהב','שחור'],bask:['כתום','שחור'],vol:['לבן','כחול'],ten:['ירוק','אדום'],base:['לבן','אדום']};
+function skin(){if(!SKINS[UI.skin]||(!unlocked(UI.skin)&&!(trial&&trial.k===UI.skin)))UI.skin='salon';[NAMES[0],NAMES[1]]=TEAM[UI.skin]||['לבן','שחור'];const r=document.documentElement;r.dataset.skin=UI.skin;r.toggleAttribute('data-sport',!!SKINS[UI.skin][2])}
 function stats(){const st=store.get('tbl:dice')||[[0,0,0,0,0,0],[0,0,0,0,0,0]],sum=a=>a.reduce((x,y)=>x+y,0),pc=a=>a.map(v=>`<td>${sum(a)?Math.round(v/sum(a)*100)+'%':'-'}</td>`).join('');
  const d=$('stats');d.innerHTML=`<table><tr><th></th>${[1,2,3,4,5,6].map(n=>`<th>${n}</th>`).join('')}</tr>${[0,1].map(s=>`<tr><th>${NAMES[s]}</th>${pc(st[s])}</tr>`).join('')}</table><p>${sum(st[0])+sum(st[1])} קוביות נזרקו עד עכשיו. לכל מספר סיכוי שווה של 16.7%, ואף אחד לא רואה את התוצאה מראש, גם לא המחשב.</p>`;
  d.append(btn('בדוק עכשיו 60,000 זריקות',()=>{const c=[0,0,0,0,0,0];for(let i=0;i<60000;i++)c[fairDie()-1]++;const p=el('p');p.textContent=c.map((v,i)=>(i+1)+': '+(v/600).toFixed(1)+'%').join(' · ');d.querySelectorAll('.res').forEach(x=>x.remove());p.className='res';d.append(p)}))}
@@ -332,10 +347,10 @@ function menu(){const x=isFree()?null:extra();$('extraBox').hidden=!x;if(x){$('e
  $('games').replaceChildren(...seg(GAMES,'game',()=>drawer(false)));$('modes').replaceChildren(...seg(MODES,'mode',()=>drawer(false)));
  $('levelBox').hidden=UI.mode!=='ai';$('levels').replaceChildren(...seg(LEVELS,'level'));$('skins').replaceChildren(...skinButtons());
  const o=[];
- if(UI.mode==='ai'){const g=el('div','seg two');g.append(...seg({0:'אני בלבן',1:'אני בשחור'},'human'));o.push(g);if(UI.game==='bg')o.push(check('אני זורק ליריב','throwAi'))}
+ if(UI.mode==='ai'){const g=el('div','seg two');g.append(...seg({0:'אני ב'+NAMES[0],1:'אני ב'+NAMES[1]},'human'));o.push(g);if(UI.game==='bg')o.push(check('אני זורק ליריב','throwAi'))}
  else o.push(check('יושבים אחד מול השני','face'),check('לוח חופשי, בלי חוקים','free'));
  if(UI.game==='ck'&&!isFree())o.push(check('חובה לאכול','force'),check('מלכה מעופפת','fly'),check('אכילה אחורה','back'));
- o.push(check('צלילים','sound'),check('רטט','vib'),btn('אפס ניצחונות',()=>{store.set('tbl:score:'+key(),[0,0]);render()},{off:!score().some(Boolean)}),btn('מסך ראשי',()=>{drawer(false);home()}));$('opts').replaceChildren(...o);
+ o.push(check('צלילים','sound'),check('רטט','vib'),btn('אפס ניצחונות',()=>{store.set('tbl:score:'+key(),[0,0]);render()},{off:!score().some(Boolean)}),btn('מסך ראשי',()=>{drawer(false);home()}));if(Shop)o.push(btn('שחזור רכישות',()=>Shop.restore()));$('opts').replaceChildren(...o);
  $('diceBox').hidden=UI.game!=='bg';if(UI.game==='bg'&&!$('stats').querySelector('.res'))stats()}
 function clock(){const m=Math.floor(secs/60)%60,h=Math.floor(secs/3600),two=n=>String(n).padStart(2,'0');$('clock').textContent=(h?h+':':'')+two(m)+':'+two(secs%60)}
 setInterval(()=>{if(!S||document.hidden||S.over||(S.first&&UI.game==='bg')||!$('home').hidden)return;secs++;clock();tickClk();if(secs%5===0)store.set('tbl:time:'+key(),secs)},1000);
@@ -357,11 +372,11 @@ function autoEnd(){clearTimeout(endTimer);if(anim||UI.game!=='bg'||isFree()||S.o
 const PIC={bg:()=>`<svg viewBox="0 0 100 100"><rect x="7" y="7" width="86" height="86" rx="3" style="fill:var(--b2);stroke:var(--g2)"/>${[0,1,2,3].map(i=>`<path d="M${11+i*20} 8h18l-9 46Z" fill="url(#pt${i%2?'A':'B'})" style="stroke:var(--g2)" stroke-width=".8"/>`).join('')}${[[20,83,0],[20,66,0],[80,83,1],[80,66,1],[80,49,1]].map(([x,y,s])=>`<circle cx="${x}" cy="${y}" r="9" fill="url(#d${s})" style="stroke:var(${s?'--kr':'--wr'})"/>`).join('')}<g transform="translate(37 60) rotate(-9)"><rect width="24" height="24" rx="5" fill="#fdf6e4" stroke="#b39a6b"/><g fill="#1d120c"><circle cx="6.5" cy="6.5" r="2.3"/><circle cx="17.5" cy="6.5" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="6.5" cy="17.5" r="2.3"/><circle cx="17.5" cy="17.5" r="2.3"/></g></g></svg>`,
  ch:()=>`<div style="position:absolute;inset:8% 22% 4% -6%">${piece('n',false,'')}</div><div style="position:absolute;inset:14% -8% -2% 24%">${piece('k',true,'')}</div>`,
  ck:()=>`<svg viewBox="0 0 100 100">${[0,1,2,3,4,5,6,7,8].map(i=>`<rect x="${7+i%3*28.700}" y="${7+Math.floor(i/3)*28.700}" width="28.7" height="28.7" style="fill:var(${i%2?'--w3':'--k2'})"/>`).join('')}${[[21.4,21.4,1],[78.7,21.4,1],[50,50,0],[21.4,78.7,0],[78.7,78.7,0]].map(([x,y,s])=>`<circle cx="${x}" cy="${y}" r="11.5" fill="url(#d${s})" style="stroke:var(${s?'--kr':'--wr'})" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="7" fill="none" style="stroke:var(${s?'--kr':'--wr'})"/>`).join('')}</svg>`};
-function home(){stopAI();const h=$('home');h.hidden=false;const m=el('div','hm','<h1><bdi dir="ltr">3 win 1</bdi><small>שש-בש · שחמט · דמקה</small></h1>');
+function home(){endTrial();stopAI();const h=$('home');h.hidden=false;const m=el('div','hm','<h1><bdi dir="ltr">3 win 1</bdi><small>שש-בש · שחמט · דמקה</small></h1>');
  const g=el('div','gcards');for(const k in GAMES){const b=btn('',()=>{change('game',k);home()},{pressed:UI.game===k});b.innerHTML=`<span class="pic">${PIC[k]()}</span>${GAMES[k]}`;g.append(b)}
  const box=(t,items,cls)=>{const d=el('div','',`<h2>${t}</h2>`),s=el('div',cls);s.append(...items);d.append(s);return d};
  m.append(g,box('עם מי משחקים',seg(MODES,'mode',home),'seg two'));if(UI.mode==='ai')m.append(box('רמת המחשב',seg(LEVELS,'level',home),'seg two'));if(extra()&&!isFree())m.append(box(extra()[0],extraButtons(home),'seg four'));
- const sk=el('div');sk.id='skins';sk.append(...skinButtons());sk.querySelectorAll('button').forEach(b=>b.addEventListener('click',home));const d=el('div','','<h2>עיצוב</h2>');d.append(sk);
+ const sk=el('div');sk.id='skins';sk.append(...skinButtons());sk.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{if(!trial)home()}));const d=el('div','','<h2>עיצוב</h2>');d.append(sk);
  const on=(S.r||0)>0&&!S.over&&!(S.first&&UI.game==='bg'),go=btn(on?'המשך משחק':'התחל משחק',()=>{leaveHome();if(S.over)newGame();else{render();maybeAI()}},{pri:true});go.classList.add('go');m.append(d,go);
  if(on)m.append(btn('משחק חדש מההתחלה',()=>{leaveHome();newGame()}));
  const top=h.scrollTop;h.replaceChildren(m);h.scrollTop=top}
@@ -381,4 +396,4 @@ if(!GAMES[UI.game])UI.game='bg';if(!MODES[UI.mode])UI.mode='two';if(!LEVELS[UI.l
 skin();load();home();
 let size='';new ResizeObserver(()=>{const b=$('stage'),k=b.clientWidth+'x'+b.clientHeight;if(k===size)return;size=k;if(anim)stopThrow();render();maybeAI()}).observe($('stage'));
 window.addEventListener('pagehide',()=>{store.set('tbl:time:'+key(),secs);if(clk)saveClk()});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!Shop&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

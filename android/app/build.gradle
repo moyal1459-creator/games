@@ -1,0 +1,33 @@
+plugins { id "com.android.application" }
+android {
+    namespace "com.threewinone.boardgames"
+    compileSdk 36
+    defaultConfig {
+        applicationId "com.threewinone.boardgames"
+        minSdk 24
+        targetSdk 36
+        versionCode 1      // must grow with every upload to Google Play
+        versionName "1.0"
+        buildConfigField "boolean", "DEMO", "false"
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        // trial build for the owner's phone: pretend purchases, installs beside the real app
+        debug { applicationIdSuffix ".demo"; versionNameSuffix "-demo"; buildConfigField "boolean", "DEMO", "true" }
+        release { minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation "androidx.activity:activity:1.10.1"
+    implementation "androidx.webkit:webkit:1.12.1"
+    implementation "com.android.billingclient:billing:8.0.0"
+}
+// the game itself: the same files as the website
+tasks.register("copyGame", Copy) {
+    from(rootProject.file("..")) { include "index.html", "*.js", "style.css", "audio/**", "tex/**", "icon-black-192.png"; exclude "sw.js" }
+    from(rootProject.file("fonts")) { into "fonts" }
+    into "src/main/assets"
+    filesMatching("index.html") { filter { l -> l.contains("fonts.googleapis.com") ? '<link rel="stylesheet" href="fonts/fonts.css">' : (l.contains('rel="manifest"') || l.contains("apple-touch-icon") ? "" : l) } }
+}
+preBuild.dependsOn copyGame
