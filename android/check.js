@@ -1,15 +1,24 @@
-// opens the trial build on the emulator and plays with it through the page's debugging port
-const { chromium } = require('playwright-core');
+// talks to the page inside the trial build through its debugging port
+const WebSocket = require('ws');
 (async () => {
-  const b = await chromium.connectOverCDP('http://127.0.0.1:9222'), p = b.contexts()[0].pages()[0];
-  const ok = (n, v) => { console.log((v ? 'PASS ' : 'FAIL ') + n); if (!v) process.exitCode = 1; };
-  await p.waitForFunction(() => typeof S !== 'undefined' && S);
-  ok('shop connected', await p.evaluate(() => !!Shop && Object.keys(prices).length === 7));
-  ok('fonts packed', await p.evaluate(() => document.fonts.load('16px Assistant', 'א').then(f => f.length > 0)));
-  ok('skins listed', await p.evaluate(() => document.querySelectorAll('#home #skins button').length === 12));
-  ok('pictures load', await p.evaluate(() => fetch('tex/s-foot.webp').then(r => r.ok)));
-  ok('computer answers', await p.evaluate(async () => { UI.mode = 'ai'; const m = await ask({ game: 'ch', level: 2, s: Chess.init(), o: {} }); return !!m && worker !== false; }));
-  ok('sounds load', await p.evaluate(async () => { startAudio(); for (let i = 0; i < 40 && Object.keys(bank).length < 22; i++) await new Promise(r => setTimeout(r, 200)); return Object.keys(bank).length === 22; }));
-  await p.evaluate(() => tryOn('foot')); ok('trial look', await p.evaluate(() => UI.skin === 'foot' && !$('shop').hidden));
-  await b.close();
+  const t = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(x => x.type === 'page');
+  const ws = new WebSocket(t.webSocketDebuggerUrl, { perMessageDeflate: false });
+  await new Promise((r, n) => { ws.on('open', r); ws.on('error', n); });
+  let id = 0; const wait = new Map();
+  ws.on('message', m => { const d = JSON.parse(m); if (wait.has(d.id)) wait.get(d.id)(d.result); });
+  const run = js => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true } })); })
+    .then(r => r.exceptionDetails ? 'threw: ' + (r.exceptionDetails.exception || {}).description : r.result.value);
+  const ok = async (n, js) => { const v = await run(js); console.log((v === true ? 'PASS ' : 'FAIL ') + n + (v === true ? '' : ' ' + JSON.stringify(v))); if (v !== true) process.exitCode = 1; };
+  console.log(await run('return navigator.userAgent'));
+  await ok('game ready', 'return !!S&&!$("home").hidden');
+  await ok('shop connected', 'return !!Shop&&Object.keys(prices).length===7');
+  await ok('fonts packed', 'const f=await document.fonts.load("16px Assistant","א");return f.length>0');
+  await ok('skins listed', 'return document.querySelectorAll("#home #skins button").length===12');
+  await ok('pictures load', 'return (await fetch("tex/s-foot.webp")).ok');
+  await ok('sounds load', 'startAudio();for(let i=0;i<60&&Object.keys(bank).length<22;i++)await pause(200);return Object.keys(bank).length===22');
+  await ok('computer answers in the background', 'const m=await ask({game:"ch",level:2,s:Chess.init(),o:{}});return !!m&&worker!==false&&!!worker');
+  await ok('backgammon network', 'const s=BG.init();s.start=false;const[a,b]=BG.sides(s,0);return typeof await ask({game:"bg",level:3,s:{me:a,op:b,dice:[3,1]}})==="string"');
+  await ok('trial look', 'tryOn("foot");return UI.skin==="foot"&&!$("shop").hidden');
+  await ok('layout fits', 'await pause(500);return document.documentElement.scrollWidth<=innerWidth&&$("shop").getBoundingClientRect().bottom<=innerHeight+1');
+  ws.close();
 })().catch(e => { console.log('FAIL', e.message); process.exit(1); });
