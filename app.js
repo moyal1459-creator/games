@@ -8,7 +8,7 @@ const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- state ---------- */
-let UI={game:'bg',mode:'two',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true,vib:true,face:true,skin:'salon',throwAi:true};
+let UI={game:'bg',mode:'two',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true,vib:true,face:true,skin:'salon',throwAi:true,match:0,clock:0};
 let S,hist=[],sel=null,pairSel=null,promo=null,anim=0,seen='';
 let pend=null; /* chess and checkers: the position before the move, until "end turn" is pressed */
 let secs=0;
@@ -28,16 +28,31 @@ const active=()=>pend?pend.turn:S.turn;
 function draw(s){s.start=false;delete s.op;delete s.tie;s.turn=fairDie()%2;return s}
 function fresh(){const s=engine().init();s.r=0;if(UI.game!=='bg')return s;draw(s);s.first={go:false,d:[0,0]};return s}
 function save(){store.set(key(),pend||S);saveUI()}
-function load(){stopAI();stopThrow();pend=null;sel=null;promo=null;hist=[];heard=null;S=store.get(key())||fresh();if(S.start)draw(S);S.opening=false;secs=store.get('tbl:time:'+key())||0;seen=seenKey();render();maybeAI()}
+function load(){stopAI();stopThrow();pend=null;sel=null;promo=null;hist=[];heard=null;S=store.get(key())||fresh();if(S.start)draw(S);S.opening=false;secs=store.get('tbl:time:'+key())||0;seen=seenKey();loadClk();render();maybeAI()}
 function commit(n,record=true){if(record){hist.push(S);if(hist.length>200)hist.shift()}n.r=(S.r||0)+1;const ended=n.over&&!S.over;S=n;
  if(ended&&!isFree()&&S.over.w>=0){const sc=score();sc[S.over.w]+=UI.game==='bg'&&S.over.t.startsWith('מארס')?2:1;store.set('tbl:score:'+key(),sc)}
  save();render();maybeAI()}
 const score=()=>store.get('tbl:score:'+key())||[0,0];
+/* backgammon series: first to 3, 5 or 7 points. a mars counts 2 */
+const points=()=>UI.game==='bg'?'נקודות':'ניצחונות';
+const matchWon=()=>{const s=score();return UI.game==='bg'&&UI.match&&Math.max(...s)>=UI.match?(s[0]>s[1]?0:1):-1};
+/* chess clock: seconds left for each side. it runs until "end turn" is pressed, starting with the first move */
+let clk=null;
+const hasClk=()=>UI.game==='ch'&&!isFree()&&!!UI.clock;
+const saveClk=()=>store.set('tbl:clk:'+key(),clk&&{min:UI.clock,left:clk});
+function resetClk(){clk=hasClk()?[UI.clock*60,UI.clock*60]:null;if(UI.game==='ch')saveClk()}
+function loadClk(){const c=hasClk()&&store.get('tbl:clk:'+key());clk=c&&c.min===UI.clock?c.left:null;if(hasClk()&&!clk)resetClk()}
+const mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+function tickClk(){if(!clk||!hasClk()||!(pend||S.last.length))return;const side=active();clk[side]=Math.max(0,clk[side]-1);if(clk[side]%5===0)saveClk();
+ const e=document.querySelector(`.time[data-side="${side}"]`);if(e){e.textContent=mmss(clk[side]);e.classList.toggle('low',clk[side]<=30)}
+ if(clk[side]>0)return;stopAI();promo=null;sel=null;if(pend){S=pend;pend=null}
+ const n=clone(S),only=n.b.filter(p=>p&&col(p)===1-side).length===1; /* a bare king cannot win on time */
+ n.over={w:only?-1:1-side,t:'נגמר הזמן'};saveClk();commit(n,false)}
 function move(n){if(!pend)pend=S;n.r=S.r;S=n;render()}
 function endTurn(){if(!turnDone())return;const n=S;S=pend;pend=null;sel=null;heard=null;commit(n)}
 function undo(){if(anim)return;stopAI();sel=null;promo=null;heard=null;if(pend){S=pend;pend=null;return render()}if(!hist.length)return;S=hist.pop();save();render();maybeAI()}
 const canUndo=()=>!!pend||(hist.length>0&&!S.over&&!isAI(S.turn));
-function newGame(){stopAI();stopThrow();pend=null;sel=null;promo=null;hist=[];heard=null;secs=0;store.set('tbl:time:'+key(),0);const n=fresh();n.r=(S.r||0)+1;S=n;seen=seenKey();save();render();maybeAI()}
+function newGame(){stopAI();stopThrow();if(matchWon()>=0)store.set('tbl:score:'+key(),[0,0]);resetClk();pend=null;sel=null;promo=null;hist=[];heard=null;secs=0;store.set('tbl:time:'+key(),0);const n=fresh();n.r=(S.r||0)+1;S=n;seen=seenKey();save();render();maybeAI()}
 function myTurn(){return !S.over&&!turnDone()&&(isFree()||!isAI(S.turn))}
 
 /* ---------- throwing: each player throws from his own side ---------- */
@@ -117,7 +132,7 @@ document.body.insertAdjacentHTML('beforeend',`<svg width="0" height="0" style="p
 const CROWN='<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M12 68L6 20l24 20L50 8l20 32 24-20-6 48Z" fill="var(--hl)" stroke="#3a2408" stroke-width="5" stroke-linejoin="round"/></svg>';
 
 /* ---------- boards ---------- */
-function drawGrid(){const g=el('div','grid'+(UI.game==='ck'?' ck':'')),ms=myTurn()&&!isFree()?legalNow():[],low=lowSide();
+function drawGrid(){const g=el('div','grid'),ms=myTurn()&&!isFree()?legalNow():[],low=lowSide();
  const free=UI.game==='ck'&&sel===null&&S.chain<0?new Set(ms.map(m=>m.f)):new Set(); /* checkers: pieces that may move get a small bubble */
  const from=UI.game==='ck'&&S.chain>=0&&!isFree()?S.chain:sel,chk=UI.game==='ch'&&!isFree()&&Chess.inCheck(S,S.turn)?S.b.indexOf(S.turn?'k':'K'):-1;
  for(let v=0;v<64;v++){const i=flipped()?63-v:v,p=S.b[i],b=el('button'),dark=((i>>3)+(i&7))%2,to=ms.some(m=>m.f===from&&m.t===i);
@@ -256,6 +271,7 @@ function hint(side){const on=active()===side,bg=UI.game==='bg';
   if(sel!==null&&S.dice.length===4){if(pairSel===sel)return'נבחרו 2 כלים';if(BG.pairReach(S,sel[0]==='b'?25:S.turn?24-+sel:+sel+1).size)return'עוד לחיצה: 2 כלים'}
   return S.dice.length===4?'דאבל! נשארו '+(4-S.used.length):'תורך לשחק'}
  if(promo)return'בחר כלי';
+ if(turnDone()&&clk)return S.over?S.over.t:'שיחקת';
  if(turnDone())return S.over?S.over.t+'! לחץ סיום תור':'לחץ סיום תור';
  if(UI.game==='ch'&&Chess.inCheck(S,S.turn))return'שח! תורך';
  if(UI.game==='ck'&&S.chain>=0)return'ממשיכים לאכול';
@@ -265,8 +281,8 @@ function took(side){ /* what this player has captured */
  for(const t of'qrbnp'){const c=FULL[t]-(n[side?t.toUpperCase():t]||0);for(let i=0;i<c;i++)h+=piece(t,!!side,'')}return h?`<span class="took">${h}</span>`:''}
 function bars(){const low=lowSide(),sc=score(),on=active();
  for(const[id,side]of[['barTop',1-low],['barLow',low]]){const b=$(id),mine=!S.over&&!anim&&on===side&&!isAI(side);b.className='bar'+(on===side&&!S.over&&!S.first&&!isFree()?' on':'')+(id==='barTop'&&faceOff()?' turned':'');
-  b.innerHTML=`<span class="chip disc ${side?'k':'w'}"></span><div class="who"><b>${isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side]}</b>${took(side)}<div class="hint">${hint(side)}</div></div>`+(isFree()||!sc.some(Boolean)?'':`<div class="num">${sc[side]}<small>ניצחונות</small></div>`);
-  if(promo&&on===side){b.querySelectorAll('.num,.who').forEach(x=>x.remove());b.classList.add('choose');for(const m of promo){const x=btn('',()=>{promo=null;move(Chess.play(S,m))});x.setAttribute('aria-label',PNAME[m.pr]);x.innerHTML=piece(m.pr,!side,'');b.append(x)}b.append(btn('✕',()=>{promo=null;render()}));continue}
+  b.innerHTML=`<span class="chip disc ${side?'k':'w'}"></span><div class="who"><b>${isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side]}</b>${took(side)}<div class="hint">${hint(side)}</div></div>`+(isFree()||!sc.some(Boolean)?'':`<div class="num">${sc[side]}${UI.game==='bg'&&UI.match?'/'+UI.match:''}<small>${points()}</small></div>`)+(clk?`<div class="time${clk[side]<=30?' low':''}" data-side="${side}">${mmss(clk[side])}</div>`:'');
+  if(promo&&on===side){b.querySelectorAll('.num,.who,.time').forEach(x=>x.remove());b.classList.add('choose');for(const m of promo){const x=btn('',()=>{promo=null;move(Chess.play(S,m))});x.setAttribute('aria-label',PNAME[m.pr]);x.innerHTML=piece(m.pr,!side,'');b.append(x)}b.append(btn('✕',()=>{promo=null;render()}));continue}
   if(isFree())continue;
   if(throwBtn(side)){const t=btn(isAI(side)?'זרוק ליריב':'זרוק קוביות',()=>throwDice(side),{pri:true});t.classList.add('throw');t.dataset.side=side;b.append(t)}
   if((mine||(pend&&on===side))&&canUndo()){const u=btn('↶ בטל',undo);u.setAttribute('aria-label','בטל מהלך');b.append(u)}
@@ -294,8 +310,8 @@ function firstUI(){clearTimeout(firstTimer);const f=$('first'),q=UI.game==='bg'&
  if(win>=0)later(1700,()=>startWith(win));else if(done)later(1500,()=>{q.d=[0,0];save();firstUI()});
  else if(UI.mode==='ai'&&q.d[UI.human]&&!q.d[1-UI.human])later(500,()=>firstDie(1-UI.human))}
 function result(){const r=$('result');r.hidden=!S.over||isFree()||!!pend||!!anim;if(r.hidden)return;
- const w=S.over.w,t=w<0?'תיקו':UI.mode==='ai'?(w===UI.human?'ניצחת!':'המחשב ניצח'):'ה'+NAMES[w]+' ניצח!',sc=score(),c=el('div','card',`<h3>${t}</h3><p>${S.over.t}<br>${NAMES[0]} ${sc[0]} · ${NAMES[1]} ${sc[1]}</p>`),row=el('div','row');
- if(faceOff()&&w===1-lowSide())c.classList.add('turned180');row.append(btn('משחק נוסף',newGame,{pri:true}),btn('מסך ראשי',home));c.append(row);r.replaceChildren(c)}
+ const w=S.over.w,fin=matchWon()>=0,t=w<0?'תיקו':(UI.mode==='ai'?(w===UI.human?'ניצחת':'המחשב ניצח'):'ה'+NAMES[w]+' ניצח')+(fin?' בסדרה!':'!'),sc=score(),mars=UI.game==='bg'&&S.over.t.startsWith('מארס'),c=el('div','card',`<h3>${t}</h3><p>${S.over.t}${mars?' 2 נקודות':''}<br>${NAMES[0]} ${sc[0]} · ${NAMES[1]} ${sc[1]}${UI.game==='bg'&&UI.match&&!fin?'<br>משחקים עד '+UI.match:''}</p>`),row=el('div','row');
+ if(faceOff()&&w===1-lowSide())c.classList.add('turned180');row.append(btn(fin?'סדרה חדשה':'משחק נוסף',newGame,{pri:true}),btn('מסך ראשי',home));c.append(row);r.replaceChildren(c)}
 
 function check(text,k){const l=el('label'),i=el('input');i.type='checkbox';i.checked=UI[k];l.append(i,text);
  i.onchange=()=>{const redo=k==='free',rule=['force','fly','back'].includes(k);if(pend&&(redo||rule))undo();stopAI();UI[k]=i.checked;saveUI();sel=null;if(redo)return load();if(rule&&S.chain>=0)S.chain=-1;render();maybeAI()};return l}
@@ -308,16 +324,20 @@ function skin(){if(!SKINS[UI.skin])UI.skin='salon';document.documentElement.data
 function stats(){const st=store.get('tbl:dice')||[[0,0,0,0,0,0],[0,0,0,0,0,0]],sum=a=>a.reduce((x,y)=>x+y,0),pc=a=>a.map(v=>`<td>${sum(a)?Math.round(v/sum(a)*100)+'%':'-'}</td>`).join('');
  const d=$('stats');d.innerHTML=`<table><tr><th></th>${[1,2,3,4,5,6].map(n=>`<th>${n}</th>`).join('')}</tr>${[0,1].map(s=>`<tr><th>${NAMES[s]}</th>${pc(st[s])}</tr>`).join('')}</table><p>${sum(st[0])+sum(st[1])} קוביות נזרקו עד עכשיו. לכל מספר סיכוי שווה של 16.7%, ואף אחד לא רואה את התוצאה מראש, גם לא המחשב.</p>`;
  d.append(btn('בדוק עכשיו 60,000 זריקות',()=>{const c=[0,0,0,0,0,0];for(let i=0;i<60000;i++)c[fairDie()-1]++;const p=el('p');p.textContent=c.map((v,i)=>(i+1)+': '+(v/600).toFixed(1)+'%').join(' · ');d.querySelectorAll('.res').forEach(x=>x.remove());p.className='res';d.append(p)}))}
-function menu(){$('games').replaceChildren(...seg(GAMES,'game',()=>drawer(false)));$('modes').replaceChildren(...seg(MODES,'mode',()=>drawer(false)));
+/* series length and chess clock. each choice starts counting afresh, the board itself stays as it is */
+const extra=()=>UI.game==='bg'?['משחקים עד כמה נקודות','match',{0:'חופשי',3:'3',5:'5',7:'7'}]:UI.game==='ch'?['שעון לכל שחקן, בדקות','clock',{0:'בלי',3:'3',5:'5',10:'10'}]:null;
+function extraButtons(after){const[,k,m]=extra();return Object.entries(m).map(([v,t])=>btn(t,()=>{if(UI[k]!==+v){UI[k]=+v;saveUI();if(k==='match')store.set('tbl:score:'+key(),[0,0]);else resetClk()}after()},{pressed:UI[k]===+v}))}
+function menu(){const x=isFree()?null:extra();$('extraBox').hidden=!x;if(x){$('extraTitle').textContent=x[0];$('extra').replaceChildren(...extraButtons(render))}
+ $('games').replaceChildren(...seg(GAMES,'game',()=>drawer(false)));$('modes').replaceChildren(...seg(MODES,'mode',()=>drawer(false)));
  $('levelBox').hidden=UI.mode!=='ai';$('levels').replaceChildren(...seg(LEVELS,'level'));$('skins').replaceChildren(...skinButtons());
  const o=[];
  if(UI.mode==='ai'){const g=el('div','seg two');g.append(...seg({0:'אני בלבן',1:'אני בשחור'},'human'));o.push(g);if(UI.game==='bg')o.push(check('אני זורק ליריב','throwAi'))}
  else o.push(check('יושבים אחד מול השני','face'),check('לוח חופשי, בלי חוקים','free'));
  if(UI.game==='ck'&&!isFree())o.push(check('חובה לאכול','force'),check('מלכה מעופפת','fly'),check('אכילה אחורה','back'));
- o.push(check('צלילים','sound'),check('רטט','vib'),btn('אפס ניצחונות',()=>{store.set('tbl:score:'+key(),[0,0]);render()},{off:!score().some(Boolean)}),btn('מסך ראשי',()=>{drawer(false);home()}));$('opts').replaceChildren(...o);
+ o.push(check('צלילים','sound'),check('רטט','vib'),btn('אפס '+points(),()=>{store.set('tbl:score:'+key(),[0,0]);render()},{off:!score().some(Boolean)}),btn('מסך ראשי',()=>{drawer(false);home()}));$('opts').replaceChildren(...o);
  $('diceBox').hidden=UI.game!=='bg';if(UI.game==='bg'&&!$('stats').querySelector('.res'))stats()}
 function clock(){const m=Math.floor(secs/60)%60,h=Math.floor(secs/3600),two=n=>String(n).padStart(2,'0');$('clock').textContent=(h?h+':':'')+two(m)+':'+two(secs%60)}
-setInterval(()=>{if(!S||document.hidden||S.over||(S.first&&UI.game==='bg')||!$('home').hidden)return;secs++;clock();if(secs%5===0)store.set('tbl:time:'+key(),secs)},1000);
+setInterval(()=>{if(!S||document.hidden||S.over||(S.first&&UI.game==='bg')||!$('home').hidden)return;secs++;clock();tickClk();if(secs%5===0)store.set('tbl:time:'+key(),secs)},1000);
 
 function render(){layout();menu();clock();$('sub').textContent=GAMES[UI.game]+' · '+(UI.mode==='ai'?'מול המחשב, '+LEVELS[UI.level]:MODES.two);
  let go=-1;if(UI.game==='bg'&&seenKey()!==seen){go=S.turn;const fresh=!S.used||!S.used.length;seen=seenKey();if(!fresh||calm()||isFree())go=-1}
@@ -339,7 +359,7 @@ const PIC={bg:()=>`<svg viewBox="0 0 100 100"><rect x="7" y="7" width="86" heigh
 function home(){stopAI();const h=$('home');h.hidden=false;const m=el('div','hm','<h1><bdi dir="ltr">3 win 1</bdi><small>שש-בש · שחמט · דמקה</small></h1>');
  const g=el('div','gcards');for(const k in GAMES){const b=btn('',()=>{change('game',k);home()},{pressed:UI.game===k});b.innerHTML=`<span class="pic">${PIC[k]()}</span>${GAMES[k]}`;g.append(b)}
  const box=(t,items,cls)=>{const d=el('div','',`<h2>${t}</h2>`),s=el('div',cls);s.append(...items);d.append(s);return d};
- m.append(g,box('עם מי משחקים',seg(MODES,'mode',home),'seg two'));if(UI.mode==='ai')m.append(box('רמת המחשב',seg(LEVELS,'level',home),'seg two'));
+ m.append(g,box('עם מי משחקים',seg(MODES,'mode',home),'seg two'));if(UI.mode==='ai')m.append(box('רמת המחשב',seg(LEVELS,'level',home),'seg two'));if(extra()&&!isFree())m.append(box(extra()[0],extraButtons(home),'seg four'));
  const sk=el('div');sk.id='skins';sk.append(...skinButtons());sk.querySelectorAll('button').forEach(b=>b.addEventListener('click',home));const d=el('div','','<h2>עיצוב</h2>');d.append(sk);
  const on=(S.r||0)>0&&!S.over&&!(S.first&&UI.game==='bg'),go=btn(on?'המשך משחק':'התחל משחק',()=>{leaveHome();if(S.over)newGame();else{render();maybeAI()}},{pri:true});go.classList.add('go');m.append(d,go);
  if(on)m.append(btn('משחק חדש מההתחלה',()=>{leaveHome();newGame()}));
@@ -358,5 +378,5 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)});$('m
 Object.assign(UI,store.get('tbl:ui')||{});if(!GAMES[UI.game])UI.game='bg';if(!MODES[UI.mode])UI.mode='two';if(!LEVELS[UI.level])UI.level=2;UI.flip=false;
 skin();load();home();
 let size='';new ResizeObserver(()=>{const b=$('stage'),k=b.clientWidth+'x'+b.clientHeight;if(k===size)return;size=k;if(anim)stopThrow();render();maybeAI()}).observe($('stage'));
-window.addEventListener('pagehide',()=>store.set('tbl:time:'+key(),secs));
+window.addEventListener('pagehide',()=>{store.set('tbl:time:'+key(),secs);if(clk)saveClk()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

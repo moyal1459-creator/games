@@ -32,7 +32,7 @@ h1 small{display:block;margin-top:2px;font:500 12px var(--f);letter-spacing:.02e
 #side{position:fixed;z-index:30;inset:0 0 0 auto;width:min(310px,88vw);overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.8)),var(--frame);border-inline-end:0;border-left:1px solid var(--accent);padding:calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 28px 14px;display:flex;flex-direction:column;gap:9px;transform:translateX(105%);visibility:hidden;transition:transform .25s,visibility .25s}
 #side.open{transform:none;visibility:visible;box-shadow:-20px 0 60px rgba(0,0,0,.7)}
 #side h2{margin:8px 0 6px;font:500 16px var(--title);color:var(--accent);border-bottom:1px solid var(--line);padding-bottom:4px}
-.seg{display:grid;gap:7px}.seg.three{grid-template-columns:repeat(3,1fr)}.seg.two{grid-template-columns:1fr 1fr}.seg button{padding:10px 4px}
+.seg{display:grid;gap:7px}.seg.three{grid-template-columns:repeat(3,1fr)}.seg.four{grid-template-columns:repeat(4,1fr)}.seg.two{grid-template-columns:1fr 1fr}.seg button{padding:10px 4px}
 #skins{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #skins button{padding:5px 5px 7px;display:grid;gap:5px;text-align:center}
 .sw{height:40px;border-radius:6px;display:grid;grid-template-columns:repeat(3,1fr);overflow:hidden;border:1px solid rgba(0,0,0,.5)}.sw i{background-size:120px}
@@ -46,7 +46,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 .bar.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 22px -6px var(--accent)}
 .bar.turned{transform:rotate(180deg)}
 .bar .who{flex:1;min-width:0}.bar b{font:700 16px/1.15 var(--title)}.bar .hint{font-size:13.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar.on .hint{color:var(--fg)}
-.bar button{padding:9px 13px;min-height:44px;white-space:nowrap}.bar.choose{gap:6px}.bar.choose button{flex:1;padding:2px;display:grid;place-items:center}.bar.choose svg{width:38px;height:38px}.took .k{filter:brightness(1.7)}.bar .num{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}.bar .num small{display:block;font-weight:400;font-size:11.5px;color:var(--mute)}
+.bar button{padding:9px 13px;min-height:44px;white-space:nowrap}.bar.choose{gap:6px}.bar.choose button{flex:1;padding:2px;display:grid;place-items:center}.bar.choose svg{width:38px;height:38px}.took .k{filter:brightness(1.7)}.time{direction:ltr;font:700 21px/1 var(--f);font-variant-numeric:tabular-nums;min-width:58px;text-align:center}.time.low{color:#ff7a66}.bar .num{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}.bar .num small{display:block;font-weight:400;font-size:11.5px;color:var(--mute)}
 .chip{width:30px;height:30px;border-radius:50%;flex:none}
 .took{display:inline-flex;vertical-align:middle;margin-inline-start:4px}.took svg{width:15px;height:15px;margin-inline-start:-4px}
 #actions{display:flex;gap:7px;justify-content:center}#actions button{flex:1;max-width:240px;min-height:44px;padding:9px 4px;white-space:nowrap}
@@ -63,7 +63,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 .sq::before{content:"";position:absolute;inset:0;pointer-events:none}
 .sq.last::before{background:var(--hl);opacity:.32}.sq.sel::before{box-shadow:inset 0 0 0 3px var(--hl),inset 0 0 16px var(--hl)}.sq.chk::before{background:radial-gradient(circle,#ff3b2c,rgba(200,30,20,.55) 55%,transparent 75%)}
 .sq.to::after{content:"";position:absolute;z-index:2;width:27%;height:27%;border-radius:50%;background:var(--hl);opacity:.9;box-shadow:0 0 0 2px rgba(0,0,0,.45),0 0 10px var(--hl)}
-.sq.to.full::after{width:88%;height:88%;background:none;box-shadow:inset 0 0 0 3px var(--hl),0 0 8px rgba(0,0,0,.6)}
+.sq.to.full::after{width:88%;height:88%;background:none;box-shadow:inset 0 0 0 2px var(--hl);opacity:.8}
 .sq>*{position:relative;z-index:1}.sq .mv{z-index:5}
 .sq .disc{width:80%;height:80%;font-size:9cqw;display:grid;place-items:center}.sq .disc svg{width:56%}
 .piece{width:94%;height:94%;overflow:visible;filter:drop-shadow(0 .5cqw .45cqw rgba(0,0,0,.55))}
@@ -88,7 +88,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 /* checkers: small quiet bubbles. on a piece that may move, and on a square it may go to */
 .sq.can::after{content:"";position:absolute;z-index:2;width:13%;height:13%;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 30%,#fff8dc,var(--hl) 60%);opacity:.85;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
 .sq.can:has(svg)::after{top:71%}
-.ck .sq.to::after{width:18%;height:18%;opacity:.8;background:radial-gradient(circle at 35% 30%,#fff8dc,var(--hl) 60%);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+.sq.to:not(.full)::after{width:18%;height:18%;opacity:.8;background:radial-gradient(circle at 35% 30%,#fff8dc,var(--hl) 60%);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
 /* who starts */
 #first{position:absolute;inset:0;z-index:6;border-radius:12px;direction:rtl;background:rgba(0,0,0,.72);display:grid;place-items:center;overflow:hidden}
 #first:has(.zone){grid-template-rows:1fr 2px 1fr}
