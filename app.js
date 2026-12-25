@@ -173,7 +173,7 @@ function changed(){const bg=UI.game==='bg',was=heard,k=key();heard={k,s:S,over:!
    for(const[id,x,y]of all){for(let j=y;j<x;j++)src.push([id,j,x]);for(let j=x;j<y;j++)dst.push([id,j,y])}
    if(S.bar[side]>a.bar[side])took=true;src.forEach((f,i)=>{if(dst[i])slides.push([f,dst[i]])})}moved=slides.length>0}
  else if(S.b.join()!==a.b.join()){const f=S.last[S.last.length-2],t=S.last[S.last.length-1];if(f!==undefined)slides.push([f,t]);moved=true;took=S.b.filter(Boolean).length<a.b.filter(Boolean).length}
- if(moved){play(took?'take':'move');buzz(took?[14,40,18]:9)}
+ if(moved){play(took?'take':'move');if(!took&&slides.length>1)sample(any('wood'),.11,.8);buzz(took?[14,40,18]:9)}
  if(!calm()&&was.low===heard.low)for(const[f,t]of slides){
   if(bg){const g=$('board').querySelector(`[data-at="${t[0]}:${t[1]}"]`);if(!g)continue;const p=geo[f[0]](f[1],f[2]),q=geo[t[0]](t[1],t[2]);g.closest('[data-p]').parentNode.append(g.closest('[data-p]'));
    g.animate([{transform:`translate(${p.x-q.x}px,${p.y-q.y}px)`},{transform:'none'}],{duration:300,easing:'cubic-bezier(.3,.1,.2,1)'})}
@@ -183,13 +183,13 @@ function changed(){const bg=UI.game==='bg',was=heard,k=key();heard={k,s:S,over:!
  else if(UI.game==='ch'&&!isFree()&&moved&&Chess.inCheck(S,S.turn))setTimeout(()=>play('check'),120)}
 
 /* ---------- sound ---------- */
-let audio=null,bank={},started=false;const COUNT={wood:4,stone:4,'wood-take':2,'stone-take':2,land:3};
+let audio=null,bank={},started=false;const COUNT={wood:4,stone:4,'wood-take':2,'stone-take':2,land:3,shake:3};
 function startAudio(){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume();if(started)return;started=true;
- const names=['shake','win','lose','check','turn','tap'];for(const k in COUNT)for(let i=1;i<=COUNT[k];i++)names.push(k+i);
- for(const n of names)fetch('snd/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>audio.decodeAudioData(b,ok,no))).then(b=>{bank[n]=b}).catch(()=>{})}catch(e){}}
+ const names=['win','lose','check','tap'];for(const k in COUNT)for(let i=1;i<=COUNT[k];i++)names.push(k+i);
+ for(const n of names)fetch('audio/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>audio.decodeAudioData(b,ok,no))).then(b=>{bank[n]=b}).catch(()=>{})}catch(e){}}
 for(const e of['pointerdown','keydown'])document.addEventListener(e,startAudio);
 document.addEventListener('visibilitychange',()=>{if(audio&&!document.hidden)audio.resume()});
-function sample(n,delay=0,vol=1){if(!UI.sound||!audio||!bank[n])return;const s=audio.createBufferSource(),g=audio.createGain();s.buffer=bank[n];s.playbackRate.value=/win|lose|check|turn/.test(n)?1:.96+Math.random()*.08;g.gain.value=vol;s.connect(g).connect(audio.destination);s.start(audio.currentTime+delay)}
+function sample(n,delay=0,vol=1){if(!UI.sound||!audio||!bank[n])return;const s=audio.createBufferSource(),g=audio.createGain();s.buffer=bank[n];s.playbackRate.value=/win|lose|check/.test(n)?1:.96+Math.random()*.08;g.gain.value=vol;s.connect(g).connect(audio.destination);s.start(audio.currentTime+delay)}
 const any=k=>k+(1+Math.floor(Math.random()*COUNT[k]));
 function play(kind){const m=SKINS[UI.skin][1]&&UI.game!=='bg'?'stone':'wood';if(kind==='move')sample(any(m));else if(kind==='take')sample(any(m+'-take'));else sample(kind)}
 const buzz=p=>{if(UI.vib&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}};
@@ -236,7 +236,7 @@ function startThrow(side){const f=$('fx'),{w,h,low,size,at}=spots(side);if(!w)re
   d.cube.animate([{transform:cubeAt(size,v,X,Y),offset:0},{transform:cubeAt(size,v,X*.5,Y*.5),offset:o(860)},{transform:cubeAt(size,v,X*.12,Y*.1),offset:o(LAND+lag)},{transform:cubeAt(size,v,X*.02,Y*.015),offset:o(LAND+164+lag),easing:'ease-out'},{transform:cubeAt(size,v,0,0),offset:o(LAND+262+lag)},{transform:cubeAt(size,v,0,0),offset:1}],{duration:T,fill:'both'});
   f.append(d)});
  f.append(hand);hand.animate(hk,{duration:T,fill:'both'});
- sample('shake',.06,.8);sample(any('land'),LAND/1000);setTimeout(()=>{if(anim===id)buzz([16,60,10])},LAND);
+ sample(any('shake'),.06);sample(any('land'),LAND/1000);setTimeout(()=>{if(anim===id)buzz([16,60,10])},LAND);
  setTimeout(()=>{if(anim!==id)return;anim=0;render();maybeAI()},T+30)}
 
 /* ---------- controls ---------- */

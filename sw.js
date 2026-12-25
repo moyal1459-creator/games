@@ -1,5 +1,5 @@
-const C='tbl-v7';
-const S=['wood1','wood2','wood3','wood4','stone1','stone2','stone3','stone4','wood-take1','wood-take2','stone-take1','stone-take2','shake','land1','land2','land3','win','lose','check','turn','tap'].map(n=>'snd/'+n+'.mp3');
+const C='tbl-v8';
+const S=['wood1','wood2','wood3','wood4','stone1','stone2','stone3','stone4','wood-take1','wood-take2','stone-take1','stone-take2','shake1','shake2','shake3','land1','land2','land3','win','lose','check','tap'].map(n=>'audio/'+n+'.mp3');
 const T=['mahogany','walnut','maple','ebony','rosso','navy','l-green','l-navy','l-wine','l-cream','l-black','m-white','m-black'].map(n=>'tex/'+n+'.webp');
 const FILES=['./','index.html','style.css','rules.js','app.js','ai.js','bgnet.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','icon-maskable.png',...S,...T];
 const FONTS='https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&family=Noto+Sans+Symbols+2&display=swap';
@@ -13,6 +13,6 @@ self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new
  const save=r=>{if(r.ok&&r.status===200){const copy=r.clone();caches.open(C).then(c=>c.put(e.request,copy))}return r};
  const hit=()=>caches.match(e.request,{ignoreVary:true});
  /* code: newest first, cache when offline. pictures, sounds and fonts: cache first */
- e.respondWith(u.origin===location.origin&&!/\/(snd|tex)\//.test(u.pathname)
+ e.respondWith(u.origin===location.origin&&!/\/(audio|tex)\//.test(u.pathname)
   ?fetch(e.request,{cache:'no-cache'}).then(save).catch(hit)
   :hit().then(h=>h||fetch(e.request).then(save)))});
