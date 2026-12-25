@@ -8,7 +8,7 @@ const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- state ---------- */
-let UI={game:'bg',mode:'two',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true,vib:true,face:true,skin:'salon',throwAi:true,match:0,clock:0};
+let UI={game:'bg',mode:'two',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true,vib:true,face:true,skin:'salon',throwAi:false,match:0,clock:0};
 let S,hist=[],sel=null,pairSel=null,promo=null,anim=0,seen='';
 let pend=null; /* chess and checkers: the position before the move, until "end turn" is pressed */
 let secs=0;
@@ -374,7 +374,8 @@ document.addEventListener('visibilitychange',()=>{if($('home').hidden)keepAwake(
 /* ---------- start ---------- */
 $('menu').onclick=()=>drawer(true);$('close').onclick=()=>drawer(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)});$('main').addEventListener('click',()=>drawer(false));
-Object.assign(UI,store.get('tbl:ui')||{});if(!GAMES[UI.game])UI.game='bg';if(!MODES[UI.mode])UI.mode='two';if(!LEVELS[UI.level])UI.level=2;UI.flip=false;
+Object.assign(UI,store.get('tbl:ui')||{});if(!UI.auto){UI.auto=1;UI.throwAi=false} /* once: the computer now throws its own dice */
+if(!GAMES[UI.game])UI.game='bg';if(!MODES[UI.mode])UI.mode='two';if(!LEVELS[UI.level])UI.level=2;UI.flip=false;
 skin();load();home();
 let size='';new ResizeObserver(()=>{const b=$('stage'),k=b.clientWidth+'x'+b.clientHeight;if(k===size)return;size=k;if(anim)stopThrow();render();maybeAI()}).observe($('stage'));
 window.addEventListener('pagehide',()=>{store.set('tbl:time:'+key(),secs);if(clk)saveClk()});
