@@ -18,6 +18,7 @@ const WebSocket = require('ws');
   await ok('sounds load', 'startAudio();for(let i=0;i<60&&Object.keys(bank).length<22;i++)await pause(200);return Object.keys(bank).length===22');
   await ok('computer answers in the background', 'const m=await ask({game:"ch",level:2,s:Chess.init(),o:{}});return !!m&&worker!==false&&!!worker');
   await ok('backgammon network', 'const s=BG.init();s.start=false;const[a,b]=BG.sides(s,0);return typeof await ask({game:"bg",level:3,s:{me:a,op:b,dice:[3,1]}})==="string"');
+  await ok('two checkers close a point', 'const s=BG.init();s.start=false;s.turn=0;s.rolled=true;s.dice=[4,2];const c=BG.closers(s).get(4);return !!c&&BG.play(BG.play(s,c[0]),c[1]).p[3]===2');
   await ok('trial look', 'tryOn("foot");return UI.skin==="foot"&&!$("shop").hidden');
   await ok('layout fits', 'await pause(500);return document.documentElement.scrollWidth<=innerWidth&&$("shop").getBoundingClientRect().bottom<=innerHeight+1');
   ws.close();
