@@ -22,7 +22,7 @@ window.shopChanged=note=>{owned=new Set(ask4('owned',[]));prices=ask4('prices',{
 
 /* ---------- state ---------- */
 let UI={game:'bg',mode:'two',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true,vib:true,face:true,skin:'salon',throwAi:false,match:0,clock:0};
-let S,hist=[],sel=null,many=1,promo=null,anim=0,seen='';
+let S,hist=[],sel=null,mate=null,many=1,promo=null,anim=0,seen='';
 let pend=null; /* chess and checkers: the position before the move, until "end turn" is pressed */
 let secs=0;
 const engine=()=>UI.game==='ch'?Chess:UI.game==='ck'?Check:BG;
@@ -122,12 +122,16 @@ function tapBG(t){if(anim)return;
   n.over=null;sel=null;return commit(n)}
  if(!myTurn()||!S.rolled)return;
  const ms=BG.legal(S),me=S.turn,dist=x=>x==='bar'+me?25:x==='off'+me?0:/^\d+$/.test(x)?(me?24-+x:+x+1):-1;
- const n=many;many=1; /* on doubles every further tap on the stack adds a checker, up to four */
+ const n=many,m1=mate;many=1;mate=null; /* on doubles every further tap on the stack adds a checker, up to four */
  if(sel!==null){
+  const both=m1!==null&&BG.pair(S,dist(m1),dist(sel)).get(dist(t));if(both){sel=null;return commit(both.reduce((st,m)=>BG.play(st,m),S))}
+  if(m1!==null&&t===m1)return render(); /* a tap on one of the two lets it go */
+  if(m1!==null&&t===sel){const p=BG.reach(S,dist(m1)).get(dist(t));if(p){sel=null;return commit(p.reduce((st,m)=>BG.play(st,m),S))}sel=m1;return render()}
   if(t===sel){if(n<4&&BG.groupReach(S,dist(sel),n+1).size){many=n+1;play('tap')}else sel=null;return render()}
+  /* a second checker, when the two can land together on one point: both stay picked. nothing is shown before the player picks them */
+  if(n===1&&dist(t)>0&&BG.pair(S,dist(sel),dist(t)).size){mate=sel;sel=t;play('tap');return render()}
   const path=(n>1?BG.groupReach(S,dist(sel),n):BG.reach(S,dist(sel))).get(dist(t));
   if(path){sel=null;return commit(path.reduce((st,m)=>BG.play(st,m),S))}}
- else{const both=BG.closers(S).get(dist(t));if(both)return commit(both.reduce((st,m)=>BG.play(st,m),S))} /* nothing picked: a tap on the point itself closes it with two checkers */
  const was=sel;sel=ms.some(m=>m.f===dist(t))?t:null;if(sel!==null&&sel!==was)play('tap');render()}
 
 /* ---------- chess pieces: turned-wood shapes, drawn here ---------- */
@@ -161,7 +165,7 @@ function drawGrid(){const g=el('div','grid'),ms=myTurn()&&!isFree()?legalNow():[
 const W=560,CW=38,L=10,BARX=L+6*CW,BARW=36,OFFX=L+12*CW+BARW+8;let H=500,geo=null;
 function drawBG(){const flip=flipped(),colX=k=>L+k*CW+(k>=6?BARW:0),ms=!anim&&!isFree()&&myTurn()&&S.rolled?BG.legal(S):[],me=S.turn;
  const name=d=>d===25?'bar'+me:d===0?'off'+me:String(BG.idx(me,d)),froms=new Set(ms.map(m=>name(m.f))),picked=ms.find(m=>name(m.f)===sel),group=sel!==null?many:1;
- const tos=new Set(picked?[...(group>1?BG.groupReach(S,picked.f,group):BG.reach(S,picked.f)).keys()].map(name):[]),close=new Set(sel===null&&ms.length?[...BG.closers(S).keys()].map(name):[]);
+ const tos=new Set(picked?[...(group>1?BG.groupReach(S,picked.f,group):BG.reach(S,picked.f)).keys()].map(name):[]),pd=x=>x==='bar'+me?25:me?24-+x:+x+1,close=new Set(picked&&mate!==null?[...BG.pair(S,pd(mate),picked.f).keys()].map(name):[]);
  const ball=SKINS[UI.skin][2];
  const disc=(x,y,side,at)=>ball?`<g data-at="${at}"><ellipse cx="${x+1}" cy="${y+3.5}" rx="16.5" ry="16" fill="rgba(0,0,0,.5)"/><image href="tex/b-${UI.skin}-${side}.webp" x="${x-17}" y="${y-17}" width="34" height="34"/></g>`:`<g data-at="${at}"><ellipse cx="${x+1}" cy="${y+3.5}" rx="17" ry="16.5" fill="rgba(0,0,0,.5)"/><circle cx="${x}" cy="${y+1.4}" r="16.5" style="fill:var(${side?'--k3':'--w3'})"/><circle cx="${x}" cy="${y}" r="16.3" fill="url(#d${side})"/><circle cx="${x}" cy="${y}" r="11.5" fill="none" style="stroke:var(${side?'--kr':'--wr'})" stroke-width="1.3"/><circle cx="${x}" cy="${y}" r="7.5" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.2"/><path d="M${x-12} ${y-7}A14 14 0 0 1 ${x-1} ${y-14}" fill="none" stroke="#fff" stroke-opacity="${side?.35:.85}" stroke-width="1.6" stroke-linecap="round"/></g>`;
  const halo=(x,y)=>`<circle cx="${x}" cy="${y}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="3.5"/>`;
@@ -172,14 +176,15 @@ function drawBG(){const flip=flipped(),colX=k=>L+k*CW+(k>=6?BARW:0),ms=!anim&&!i
   h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="נקודה ${i+1}: ${n?n+' '+NAMES[side]:'ריקה'}"><polygon points="${x+2},${base} ${x+CW-2},${base} ${cx},${base+dir*Math.round(H*.385)}" fill="url(#${(k+(top?1:0))%2?'ptA':'ptB'})" style="stroke:var(--g2)" stroke-width="1.1" stroke-linejoin="round"/><path d="M${x+8} ${base}L${cx} ${base+dir*H*.31}L${x+CW-8} ${base}" fill="none" stroke="#fff" stroke-opacity=".13"/><rect x="${x}" y="${top?10:H/2+14}" width="${CW}" height="${H/2-24}" fill="transparent"/>`;
   for(let j=0;j<n;j++)h+=disc(at(j,n).x,at(j,n).y,side,id+':'+j);
   if(sel===id)for(let j=n-1;j>=n-group;j--)h+=halo(at(j,n).x,at(j,n).y);
+  else if(close.size&&mate===id)h+=halo(at(n-1,n).x,at(n-1,n).y);
   else if(sel===null&&froms.has(id))h+=`<rect x="${x+7}" y="${top?2:H-7.5}" width="${CW-14}" height="5.5" rx="2.7" style="fill:var(--hl)"/>`;
-  if(close.has(id)){const q=base+dir*(16+n*33);for(const s of[-7,7])h+=`<circle cx="${cx+s}" cy="${q}" r="5.5" style="fill:var(--hl)" fill-opacity=".9" stroke="rgba(0,0,0,.6)" stroke-width="1.5"/>`}
-  if(tos.has(id)){const q=base+dir*(18+Math.min(n*33,H*.43));h+=`<circle cx="${cx}" cy="${q}" r="11" style="fill:var(--hl)" stroke="rgba(0,0,0,.65)" stroke-width="2.5"/><circle cx="${cx}" cy="${q}" r="4" fill="rgba(0,0,0,.55)"/>`}
+  if(close.has(id)){const q=base+dir*(18+n*33);for(const s of[-8,8])h+=`<circle cx="${cx+s}" cy="${q}" r="7" style="fill:var(--hl)" fill-opacity=".9" stroke="rgba(0,0,0,.6)" stroke-width="1.5"/>`}
+  else if(tos.has(id)){const q=base+dir*(18+Math.min(n*33,H*.43));h+=`<circle cx="${cx}" cy="${q}" r="11" style="fill:var(--hl)" stroke="rgba(0,0,0,.65)" stroke-width="2.5"/><circle cx="${cx}" cy="${q}" r="4" fill="rgba(0,0,0,.55)"/>`}
   h+='</g>'}
  for(const side of[0,1]){const low=side===lowSide(),id='bar'+side,n=S.bar[side],cx=BARX+BARW/2,dir=low?-1:1,at=(j,c)=>({x:cx,y:H/2+dir*(30+j*(c>1?Math.min(34,(H/2-60)/(c-1)):34))}); /* eaten checkers form a long column on the middle bar */
   geo[id]=at;h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="אמצע, ${n} ${NAMES[side]}"><rect x="${BARX}" y="${low?10:H/2+10}" width="${BARW}" height="${H/2-20}" fill="transparent"/>`;
   for(let j=0;j<n;j++)h+=disc(at(j,n).x,at(j,n).y,side,id+':'+j);
-  if(n&&(sel===id||(sel===null&&froms.has(id))))for(let j=n-1;j>=n-(sel===id?group:1);j--)h+=halo(at(j,n).x,at(j,n).y);
+  if(n&&(sel===id||(close.size&&mate===id)||(sel===null&&froms.has(id))))for(let j=n-1;j>=n-(sel===id?group:1);j--)h+=halo(at(j,n).x,at(j,n).y);
   h+='</g>';
   const oy=low?H/2+10:10,oid='off'+side,ow=W-OFFX-8;geo[oid]=()=>({x:OFFX+ow/2,y:low?H-30:30});
   h+=`<g data-p="${oid}" tabindex="0" role="button" aria-label="בחוץ, ${S.off[side]} ${NAMES[side]}"><rect x="${OFFX}" y="${oy}" width="${ow}" height="${H/2-20}" rx="6" fill="rgba(0,0,0,.5)" style="stroke:var(${tos.has(oid)?'--hl':'--g3'})" stroke-width="${tos.has(oid)?4:1}"/>`;
@@ -233,40 +238,37 @@ function makeDie(v,size){const d=el('div','die');d.style.cssText=`width:${size}p
  for(const f in FACE){const e=el('div','face',Array.from({length:9},(_,i)=>PIPS[f].includes(i)?'<i></i>':'<span></span>').join(''));if(+f===v)e.classList.add('up');e.style.transform=`${FACE[f]} translateZ(${size/2}px)`;c.append(e)}
  d.append(el('div','sh'),c);d.cube=c;d.size=size;c.style.transform=cubeAt(size,v,0,0);return d}
 const cubeAt=(size,v,x,y)=>`translateZ(${-size/2}px) rotateX(${UP[v][0]+x}deg) rotateY(${UP[v][1]+y}deg)`;
-const dieAt=(x,y,z,r,tilt=1)=>`translate3d(${x}px,${y}px,${z}px) rotateX(${9*tilt}deg) rotateY(${-7*tilt}deg) rotateZ(${r}deg)`;
+const dieAt=(x,y,z,r,tilt=1,sc=1)=>`translate3d(${x}px,${y}px,${z}px) rotateX(${9*tilt}deg) rotateY(${-7*tilt}deg) rotateZ(${r}deg) scale3d(${sc},${sc},${sc})`;
 function spots(side){const f=$('box'),w=f.clientWidth,h=f.clientHeight,low=side===lowSide(),size=w*.092,cx=w*(low?.693:.222);return{w,h,low,size,at:[{x:cx-size*1.2,y:h/2-size*.62,r:-13},{x:cx+size*.25,y:h/2-size*.36,r:10}]}}
 /* what lies on the table: [value, side, place, spent] */
 function table(){if(!S.dice.length)return[];
  const dbl=S.dice.length===4,u=(S.used||[]).slice();return[0,1].map(i=>{const v=S.dice[i];let spent;if(dbl)spent=u.length>=(i+1)*2;else{const k=u.indexOf(v);spent=k>=0;if(spent)u.splice(k,1)}
   return[v,S.turn,i,spent]})}
 function drawDice(){for(const[v,side,i,spent]of table()){const q=spots(side),p=q.at[i],d=makeDie(v,q.size);d.classList.add('rest');d.style.transform=dieAt(p.x,p.y,0,p.r,0);if(spent)d.classList.add('spent');$('fx').append(d)}}
-const HAND=c=>`<svg viewBox="0 0 200 270" aria-hidden="true"><defs><linearGradient id="sk" x1="0" x2="1" y1="0" y2=".3"><stop offset="0" stop-color="#f6d3b1"/><stop offset=".55" stop-color="#e0ab83"/><stop offset="1" stop-color="#b87c56"/></linearGradient><linearGradient id="sl" x1="0" x2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".4" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient></defs>
-<path d="M64 178L56 262H152L140 175Z" fill="url(#sk)"/><path d="M42 226Q101 212 162 226L170 270H34Z" fill="url(#sl)"/><path d="M46 212Q101 199 157 212L162 229Q101 215 42 229Z" fill="#fbf7ee"/><circle cx="142" cy="218" r="4.5" fill="#d9ad5b" stroke="#7a5520"/>
-<g fill="url(#sk)" stroke="#8f5a3b" stroke-width="2"><path d="M48 112C40 150 52 185 72 198C98 210 132 202 148 184C162 164 162 130 154 108C120 88 80 90 48 112Z"/>
-<rect x="44" y="52" width="29" height="84" rx="14.5" transform="rotate(-9 58 93)"/><rect x="73" y="38" width="29" height="92" rx="14.5" transform="rotate(-2 87 83)"/><rect x="102" y="41" width="29" height="90" rx="14.5" transform="rotate(5 116 85)"/><rect x="130" y="57" width="26" height="78" rx="13" transform="rotate(13 143 95)"/>
-<path d="M54 178C30 166 14 136 22 118C30 104 46 112 52 128C58 142 70 148 80 150C92 160 78 188 54 178Z"/></g>
-<g fill="none" stroke="#8f5a3b" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"><path d="M52 92q8 4 17-1M76 84q10 4 20 0M106 86q10 4 20 1M133 98q9 4 17 2M92 158q24 14 48 2"/></g>
-<g fill="#fbe6d6" stroke="#b98362" stroke-width="1"><rect x="50" y="47" width="14" height="17" rx="6" transform="rotate(-9 57 56)"/><rect x="79" y="42" width="15" height="17" rx="6"/><rect x="111" y="45" width="15" height="17" rx="6" transform="rotate(5 118 54)"/><rect x="141" y="62" width="13" height="16" rx="6" transform="rotate(13 147 70)"/></g></svg>`;
+const HAND=side=>`<img src="tex/hand-${side}-0.webp" alt=""><img src="tex/hand-${side}-1.webp" alt="">`;
+const HANDS=[0,1].flatMap(i=>[0,1].map(o=>{const m=new Image();m.src=`tex/hand-${i}-${o}.webp`;return m})); /* ready before the first throw */
 function stopThrow(){anim=0;$('fx').replaceChildren()}
 const THROW=1750,LAND=1150;
 function startThrow(side){const f=$('fx'),{w,h,low,size,at}=spots(side);if(!w)return;const id=anim=Math.random()+1;f.replaceChildren();
  const vals=[S.dice[0],S.dice[1]];
- const hw=w*.34,hh=hw*1.35,hx=w*(low?.6:.4)-hw/2,hy=low?h-hh*.86:-hh*.14,away=low?h+20:-hh-20,turn=low?0:180,up=low?-1:1,T=THROW,o=ms=>ms/T;
- const hand=el('div','hand',HAND(side?['#3a3a42','#1c1c22','#08080a']:['#8c2430','#6a1420','#3c0710']));hand.style.width=hw+'px';
- const ht=(x,y,r)=>`translate(${x}px,${y}px) rotate(${turn+r}deg)`,hk=[{transform:ht(hx,away,0),offset:0},{transform:ht(hx,hy,0),offset:o(150)}];
- for(let i=0;i<8;i++)hk.push({transform:ht(hx+(i%2?1:-1)*w*.035,hy+(i%2?-9:9),i%2?11:-11),offset:o(210+i*80)});
- hk.push({transform:ht(hx,hy-up*h*.05,0),offset:o(850)},{transform:ht(hx,hy+up*h*.09,-5),offset:o(960)},{transform:ht(hx,away,0),offset:o(1350)},{transform:ht(hx,away,0),offset:1});
- const px=hx+hw*.5-size/2,py=hy+(low?hh*.36:hh*.64)-size/2;
- vals.forEach((v,i)=>{const d=makeDie(v,size),s=at[i],ox=px+(vals.length>1?(i?1:-1)*size*.55:0),lag=i*45,k=[{transform:dieAt(ox,away,60,0),offset:0},{transform:dieAt(ox,py,60,0),offset:o(150)}];
-  for(let j=0;j<8;j++)k.push({transform:dieAt(ox+((j+i)%2?1:-1)*w*.03,py+((j+i)%2?-11:9),60+((j*7+i*5)%4)*9,j*(i?38:-44)),offset:o(210+j*80)});
+ /* the dice lie small in the hollow of the palm and grow to their size on the board as they fly */
+ const hw=w*.6,hh=hw*1.6,PX=low?.44:.56,PY=low?.475:.525,SC=.5,cx=w*(low?.6:.4),cy=low?h-w*.38:w*.38,hx=cx-hw*PX,hy=cy-hh*PY,up=low?-1:1,away=hy-up*(w*.38+hh*.5),turn=low?0:180,T=THROW,o=ms=>ms/T;
+ const hand=el('div','hand',HAND(side));hand.style.width=hw+'px';hand.style.transformOrigin=`${PX*100}% ${PY*100}%`;
+ const ht=(x,y,r)=>`translate(${x}px,${y}px) rotate(${turn+r}deg)`,SH=Array.from({length:8},(_,i)=>[(i%2?1:-1)*w*.03,i%2?-9:9,i%2?7:-7]),hk=[{transform:ht(hx,away,0),offset:0},{transform:ht(hx,hy,0),offset:o(170)}];
+ SH.forEach(([x,y,r],i)=>hk.push({transform:ht(hx+x,hy+y,r),offset:o(230+i*78)}));
+ hk.push({transform:ht(hx,hy-up*w*.06,3),offset:o(860)},{transform:ht(hx,hy+up*w*.06,-3),offset:o(960)},{transform:ht(hx,hy+up*w*.03,-2),offset:o(1060)},{transform:ht(hx,away,0),offset:o(1400)},{transform:ht(hx,away,0),offset:1});
+ const px=cx-size/2,py=cy-size/2;
+ vals.forEach((v,i)=>{const d=makeDie(v,size),s=at[i],a0=i?1:-1,ox=px+a0*size*.33,oy=py+a0*size*.12,lag=i*45,k=[{transform:dieAt(ox,oy+away-hy,8,a0*14,1,SC),offset:0},{transform:dieAt(ox,oy,8,a0*14,1,SC),offset:o(170)}];
+  SH.forEach(([x,y],j)=>k.push({transform:dieAt(ox+x+((j+i)%2?1:-1)*size*.13,oy+y+((j+i)%2?-1:1)*size*.16,8+((j*7+i*5)%4)*4,j*(i?38:-44),1,SC),offset:o(230+j*78)}));
   const back=(s.y-py)*.16,r=s.r+(i?300:-330); /* lands short of its place, hops forward, settles */
-  k.push({transform:dieAt(ox,py,60,i?280:-310),offset:o(860)},{transform:dieAt((ox+s.x)/2,(py+s.y)/2,170,r*.98-20),offset:o(1005+lag)},{transform:dieAt(s.x+(ox-s.x)*.14,s.y-back,0,r-12),offset:o(LAND+lag),easing:'ease-out'},
+  k.push({transform:dieAt(ox,oy-up*w*.06,8,i?280:-310,1,SC),offset:o(860)},{transform:dieAt(ox,oy+up*w*.06,14,i?290:-320,1,SC*1.06),offset:o(945)},{transform:dieAt((ox+s.x)/2,(py+s.y)/2,110,r*.98-20,1,.66),offset:o(1040+lag)},{transform:dieAt(s.x+(ox-s.x)*.14,s.y-back,0,r-12),offset:o(LAND+lag),easing:'ease-out'},
    {transform:dieAt(s.x+(ox-s.x)*.07,s.y-back*.45,46,r-6),offset:o(LAND+82+lag),easing:'ease-in'},{transform:dieAt(s.x+(ox-s.x)*.03,s.y-back*.15,0,r-2),offset:o(LAND+164+lag),easing:'ease-out'},{transform:dieAt(s.x,s.y,14,r-1),offset:o(LAND+210+lag),easing:'ease-in'},{transform:dieAt(s.x,s.y,0,r,0),offset:o(LAND+258+lag)},{transform:dieAt(s.x,s.y,0,r,0),offset:1});
   d.style.transform=dieAt(s.x,s.y,0,s.r);d.animate(k,{duration:T,fill:'both'});
   const a=i?1:-1,X=up*360*4,Y=a*360*3;
   d.cube.animate([{transform:cubeAt(size,v,X,Y),offset:0},{transform:cubeAt(size,v,X*.5,Y*.5),offset:o(860)},{transform:cubeAt(size,v,X*.12,Y*.1),offset:o(LAND+lag)},{transform:cubeAt(size,v,X*.02,Y*.015),offset:o(LAND+164+lag),easing:'ease-out'},{transform:cubeAt(size,v,0,0),offset:o(LAND+262+lag)},{transform:cubeAt(size,v,0,0),offset:1}],{duration:T,fill:'both'});
   f.append(d)});
- f.append(hand);hand.animate(hk,{duration:T,fill:'both'});
+ f.prepend(hand);hand.animate(hk,{duration:T,fill:'both'});
+ hand.children[0].animate([{opacity:1,offset:0},{opacity:1,offset:o(930)},{opacity:0,offset:o(975)},{opacity:0,offset:1}],{duration:T,fill:'both'});hand.children[1].animate([{opacity:0,offset:0},{opacity:0,offset:o(890)},{opacity:1,offset:o(935)},{opacity:1,offset:1}],{duration:T,fill:'both'});
  sample(any('shake'),.06);sample(any('land'),LAND/1000);setTimeout(()=>{if(anim===id)buzz([16,60,10])},LAND);
  setTimeout(()=>{if(anim!==id)return;anim=0;render();maybeAI()},T+30)}
 
@@ -281,8 +283,9 @@ function hint(side){const on=active()===side,bg=UI.game==='bg';
  if(S.over&&!pend)return S.over.w<0?'תיקו':S.over.w===side?'ניצחון!':'';
  if(!on)return isAI(side)?'רמה: '+LEVELS[UI.level]:'ממתין';
  if(anim)return'הקוביות באוויר...';
- if(isAI(side))return bg&&!S.rolled&&UI.throwAi?'זרוק בשבילו':thinking?'חושב...':'משחק...';
- if(bg){if(!S.rolled)return S.roll?'תורך לזרוק':'אתה מתחיל, זרוק';const left=BG.legal(S).length;if(!left)return S.used.length?'סיימת, התור עובר':'אין מהלך, התור עובר';
+ if(isAI(side))return bg&&!S.rolled&&UI.throwAi?'תורו':thinking?'חושב...':'משחק...';
+ if(bg){if(!S.rolled)return S.roll?'תורך':'אתה פותח';const left=BG.legal(S).length;if(!left)return S.used.length?'סיימת, התור עובר':'אין מהלך, התור עובר';
+  if(sel!==null&&mate!==null)return'נבחרו שני כלים';
   if(sel!==null&&S.dice.length===4){const more=many<4&&BG.groupReach(S,sel[0]==='b'?25:S.turn?24-+sel:+sel+1,many+1).size;if(more)return'עוד לחיצה: '+(many+1)+' כלים';if(many>1)return'נבחרו '+many+' כלים'}
   return S.dice.length===4?'דאבל! נשארו '+(4-S.used.length):'תורך לשחק'}
  if(promo)return'בחר כלי';
@@ -299,7 +302,7 @@ function bars(){const low=lowSide(),sc=score(),on=active();
   b.innerHTML=`<span class="chip disc ${side?'k':'w'}"></span><div class="who"><b>${isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side]}</b>${took(side)}<div class="hint">${hint(side)}</div></div>`+(isFree()||!sc.some(Boolean)?'':`<div class="num">${sc[side]}${UI.game==='bg'&&UI.match?'/'+UI.match:''}<small>ניצחונות</small></div>`)+(clk?`<div class="time${clk[side]<=30?' low':''}" data-side="${side}">${mmss(clk[side])}</div>`:'');
   if(promo&&on===side){b.querySelectorAll('.num,.who,.time').forEach(x=>x.remove());b.classList.add('choose');for(const m of promo){const x=btn('',()=>{promo=null;move(Chess.play(S,m))});x.setAttribute('aria-label',PNAME[m.pr]);x.innerHTML=piece(m.pr,!side,'');b.append(x)}b.append(btn('✕',()=>{promo=null;render()}));continue}
   if(isFree())continue;
-  if(throwBtn(side)){const t=btn(isAI(side)?'זרוק ליריב':'זרוק קוביות',()=>throwDice(side),{pri:true});t.classList.add('throw');t.dataset.side=side;b.append(t)}
+  if(throwBtn(side)){const t=btn(isAI(side)?'זרוק ליריב':'זרוק קוביות',()=>throwDice(side),{pri:true});t.classList.add('throw');b.classList.add('mid');t.dataset.side=side;b.append(t)}
   if((mine||(pend&&on===side))&&canUndo()){const u=btn('↶ בטל',undo);u.setAttribute('aria-label','בטל מהלך');b.append(u)}
   if(turnDone()&&on===side)b.append(btn('סיום תור',endTurn,{pri:true}));
   else if(mine&&UI.game==='bg'&&S.rolled&&!BG.legal(S).length)b.append(btn('סיום תור',passTurn,{pri:true}));

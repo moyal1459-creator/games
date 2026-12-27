@@ -1,6 +1,6 @@
-const C='tbl-v19';
+const C='tbl-v20';
 const S=['wood1','wood2','wood3','wood4','stone1','stone2','stone3','stone4','wood-take1','wood-take2','stone-take1','stone-take2','shake1','shake2','shake3','land1','land2','land3','win','lose','check','tap'].map(n=>'audio/'+n+'.mp3');
-const T=['mahogany','walnut','maple','ebony','rosso','navy','l-green','l-navy','l-wine','l-cream','l-black','m-white','m-black'].map(n=>'tex/'+n+'.webp');
+const T=['mahogany','walnut','maple','ebony','rosso','navy','l-green','l-navy','l-wine','l-cream','l-black','m-white','m-black','hand-0-0','hand-0-1','hand-1-0','hand-1-1'].map(n=>'tex/'+n+'.webp');
 const FILES=['./','index.html','style.css','rules.js','app.js','ai.js','bgnet.js','manifest.webmanifest','icon-black-180.png','icon-black-192.png','icon-black-512.png','icon-black-maskable.png',...S,...T];
 const FONTS='https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&family=Noto+Sans+Symbols+2&display=swap';
 self.addEventListener('install',e=>e.waitUntil((async()=>{

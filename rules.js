@@ -126,11 +126,10 @@ const BG={
    for(const m of ms){const r=find(this.play(st,m),path.concat(m));if(r)return r}
    return null};
   return find(s,[])},
- /* points that this roll can close: two checkers from different places land together on a point without one of ours.
-    destination -> the two single moves */
- closers(s){const out=new Map(),left=this.free(s);if(left.length!==2||left[0]===left[1])return out;
-  for(const a of this.legal(s)){if(!a.t||out.has(a.t)||this.cnt(s,s.turn,a.t))continue;
-   const b=this.legal(this.play(s,a)).find(m=>m.t===a.t&&m.f!==a.f);if(b)out.set(a.t,[a,b])}
+ /* two checkers from two different places that can land together on a point without one of ours. destination -> the two single moves */
+ pair(s,f1,f2){const out=new Map(),left=this.free(s);if(f1===f2||left.length!==2||left[0]===left[1])return out;
+  for(const a of this.legal(s)){if((a.f!==f1&&a.f!==f2)||!a.t||out.has(a.t)||this.cnt(s,s.turn,a.t))continue;
+   const b=this.legal(this.play(s,a)).find(m=>m.t===a.t&&m.f===(a.f===f1?f2:f1));if(b)out.set(a.t,[a,b])}
   return out},
  /* every square one checker can reach with the dice left: destination -> list of single moves.
     fewest dice first; among equal paths, the one that does not hit on the way */
