@@ -22,7 +22,7 @@ window.shopChanged=note=>{owned=new Set(ask4('owned',[]));prices=ask4('prices',{
 
 /* ---------- state ---------- */
 let UI={game:'bg',mode:'two',level:2,human:0,free:false,force:true,fly:true,back:false,flip:false,sound:true,vib:true,face:true,skin:'salon',throwAi:false,match:0,clock:0};
-let S,hist=[],sel=null,mate=null,many=1,promo=null,anim=0,seen='';
+let S,hist=[],sel=null,mate=null,many=1,bunch=null,promo=null,anim=0,seen='';
 let pend=null; /* chess and checkers: the position before the move, until "end turn" is pressed */
 let secs=0;
 const engine=()=>UI.game==='ch'?Chess:UI.game==='ck'?Check:BG;
@@ -122,8 +122,13 @@ function tapBG(t){if(anim)return;
   n.over=null;sel=null;return commit(n)}
  if(!myTurn()||!S.rolled)return;
  const ms=BG.legal(S),me=S.turn,dist=x=>x==='bar'+me?25:x==='off'+me?0:/^\d+$/.test(x)?(me?24-+x:+x+1):-1;
- const n=many,m1=mate;many=1;mate=null; /* on doubles every further tap on the stack adds a checker, up to four */
+ const n=many,m1=mate,bn=bunch;many=1;mate=null;bunch=null; /* on doubles every further tap on the stack adds a checker, up to four */
  if(sel!==null){
+  /* taking out: any checkers that can all leave with this throw are picked together, and a tap on the tray takes them out */
+  if(bn&&dist(t)===0){sel=null;return commit(BG.offAll(S,bn).reduce((st,m)=>BG.play(st,m),S))}
+  if(m1===null&&dist(t)>0&&dist(t)<=6&&dist(sel)<=6){const all=(bn||Array(n).fill(dist(sel))).concat(dist(t));if(BG.offAll(S,all)){bunch=all;sel=t;play('tap');return render()}
+   if(bn){const p=t===sel&&new Set(bn).size===2&&bn.length===2&&BG.reach(S,bn[0]).get(dist(t));sel=null;if(p)return commit(p.reduce((st,m)=>BG.play(st,m),S));return render()}}
+  if(bn){sel=null;return render()}
   const both=m1!==null&&BG.pair(S,dist(m1),dist(sel)).get(dist(t));if(both){sel=null;return commit(both.reduce((st,m)=>BG.play(st,m),S))}
   if(m1!==null&&t===m1)return render(); /* a tap on one of the two lets it go */
   if(m1!==null&&t===sel){const p=BG.reach(S,dist(m1)).get(dist(t));if(p){sel=null;return commit(p.reduce((st,m)=>BG.play(st,m),S))}sel=m1;return render()}
@@ -165,7 +170,7 @@ function drawGrid(){const g=el('div','grid'),ms=myTurn()&&!isFree()?legalNow():[
 const W=560,CW=38,L=10,BARX=L+6*CW,BARW=36,OFFX=L+12*CW+BARW+8;let H=500,geo=null;
 function drawBG(){const flip=flipped(),colX=k=>L+k*CW+(k>=6?BARW:0),ms=!anim&&!isFree()&&myTurn()&&S.rolled?BG.legal(S):[],me=S.turn;
  const name=d=>d===25?'bar'+me:d===0?'off'+me:String(BG.idx(me,d)),froms=new Set(ms.map(m=>name(m.f))),picked=ms.find(m=>name(m.f)===sel),group=sel!==null?many:1;
- const tos=new Set(picked?[...(group>1?BG.groupReach(S,picked.f,group):BG.reach(S,picked.f)).keys()].map(name):[]),pd=x=>x==='bar'+me?25:me?24-+x:+x+1,close=new Set(picked&&mate!==null?[...BG.pair(S,pd(mate),picked.f).keys()].map(name):[]);
+ const bunched=sel!==null&&bunch?bunch.map(name):null,tos=new Set(bunched?['off'+me]:picked?[...(group>1?BG.groupReach(S,picked.f,group):BG.reach(S,picked.f)).keys()].map(name):[]),pd=x=>x==='bar'+me?25:me?24-+x:+x+1,close=new Set(picked&&mate!==null?[...BG.pair(S,pd(mate),picked.f).keys()].map(name):[]);
  const ball=SKINS[UI.skin][2];
  const disc=(x,y,side,at)=>ball?`<g data-at="${at}"><ellipse cx="${x+1}" cy="${y+3.5}" rx="16.5" ry="16" fill="rgba(0,0,0,.5)"/><image href="tex/b-${UI.skin}-${side}.webp" x="${x-17}" y="${y-17}" width="34" height="34"/></g>`:`<g data-at="${at}"><ellipse cx="${x+1}" cy="${y+3.5}" rx="17" ry="16.5" fill="rgba(0,0,0,.5)"/><circle cx="${x}" cy="${y+1.4}" r="16.5" style="fill:var(${side?'--k3':'--w3'})"/><circle cx="${x}" cy="${y}" r="16.3" fill="url(#d${side})"/><circle cx="${x}" cy="${y}" r="11.5" fill="none" style="stroke:var(${side?'--kr':'--wr'})" stroke-width="1.3"/><circle cx="${x}" cy="${y}" r="7.5" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.2"/><path d="M${x-12} ${y-7}A14 14 0 0 1 ${x-1} ${y-14}" fill="none" stroke="#fff" stroke-opacity="${side?.35:.85}" stroke-width="1.6" stroke-linecap="round"/></g>`;
  const halo=(x,y)=>`<circle cx="${x}" cy="${y}" r="18" fill="none" style="stroke:var(--hl)" stroke-width="3.5"/>`;
@@ -175,7 +180,7 @@ function drawBG(){const flip=flipped(),colX=k=>L+k*CW+(k>=6?BARW:0),ms=!anim&&!i
   const at=(j,c)=>({x:cx,y:base+dir*(18+j*(c>1?Math.min(33,(H*.43-18)/(c-1)):33))});geo[id]=at;
   h+=`<g data-p="${id}" tabindex="0" role="button" aria-label="נקודה ${i+1}: ${n?n+' '+NAMES[side]:'ריקה'}"><polygon points="${x+2},${base} ${x+CW-2},${base} ${cx},${base+dir*Math.round(H*.385)}" fill="url(#${(k+(top?1:0))%2?'ptA':'ptB'})" style="stroke:var(--g2)" stroke-width="1.1" stroke-linejoin="round"/><path d="M${x+8} ${base}L${cx} ${base+dir*H*.31}L${x+CW-8} ${base}" fill="none" stroke="#fff" stroke-opacity=".13"/><rect x="${x}" y="${top?10:H/2+14}" width="${CW}" height="${H/2-24}" fill="transparent"/>`;
   for(let j=0;j<n;j++)h+=disc(at(j,n).x,at(j,n).y,side,id+':'+j);
-  if(sel===id)for(let j=n-1;j>=n-group;j--)h+=halo(at(j,n).x,at(j,n).y);
+  if(bunched?bunched.includes(id):sel===id)for(let j=n-1;j>=n-(bunched?bunched.filter(q=>q===id).length:group);j--)h+=halo(at(j,n).x,at(j,n).y);
   else if(close.size&&mate===id)h+=halo(at(n-1,n).x,at(n-1,n).y);
   else if(sel===null&&froms.has(id))h+=`<rect x="${x+7}" y="${top?2:H-7.5}" width="${CW-14}" height="5.5" rx="2.7" style="fill:var(--hl)"/>`;
   if(close.has(id)){const q=base+dir*(18+n*33);for(const s of[-8,8])h+=`<circle cx="${cx+s}" cy="${q}" r="7" style="fill:var(--hl)" fill-opacity=".9" stroke="rgba(0,0,0,.6)" stroke-width="1.5"/>`}
@@ -291,7 +296,7 @@ function hint(side){const on=active()===side,bg=UI.game==='bg';
  if(anim)return'הקוביות באוויר...';
  if(isAI(side))return bg&&!S.rolled&&UI.throwAi?'תורו':thinking?'חושב...':'משחק...';
  if(bg){if(!S.rolled)return S.roll?'תורך':'אתה פותח';const left=BG.legal(S).length;if(!left)return S.used.length?'סיימת, התור עובר':'אין מהלך, התור עובר';
-  if(sel!==null&&mate!==null)return'נבחרו שני כלים';
+  if(sel!==null&&bunch)return'נבחרו '+(bunch.length===2?'שני':bunch.length===3?'שלושה':'ארבעה')+' כלים להוצאה';if(sel!==null&&mate!==null)return'נבחרו שני כלים';
   if(sel!==null&&S.dice.length===4){const more=many<4&&BG.groupReach(S,sel[0]==='b'?25:S.turn?24-+sel:+sel+1,many+1).size;if(more)return'עוד לחיצה: '+(many+1)+' כלים';if(many>1)return'נבחרו '+many+' כלים'}
   return S.dice.length===4?'דאבל! נשארו '+(4-S.used.length):'תורך לשחק'}
  if(promo)return'בחר כלי';
