@@ -21,7 +21,7 @@ jobs:
           curl -fsSL -o OFL-assistant.txt "$B/assistant/OFL.txt"; curl -fsSL -o OFL-frank.txt "$B/frankruhllibre/OFL.txt"
           printf '%s\n' "@font-face{font-family:Assistant;src:url(assistant.ttf);font-weight:200 800}" "@font-face{font-family:'Frank Ruhl Libre';src:url(frank.ttf);font-weight:300 900}" > fonts.css
       - name: build
-        run: cd android && gradle --no-daemon bundleRelease assembleRelease assembleDebug
+        run: cd android && gradle --no-daemon bundleRelease assembleDirect assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: app
@@ -31,7 +31,7 @@ jobs:
       - name: hand over the files on a temporary branch
         if: always()
         run: |
-          mkdir -p out && cp android/app/build/outputs/bundle/release/*.aab android/app/build/outputs/apk/debug/*.apk android/app/build/outputs/apk/release/*.apk out/ || true
+          mkdir -p out && cp android/app/build/outputs/bundle/release/*.aab android/app/build/outputs/apk/debug/*.apk android/app/build/outputs/apk/direct/*.apk out/ || true
           cd out && git init -q -b build-output && git add -A
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "build of $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" build-output

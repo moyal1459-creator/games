@@ -22,6 +22,7 @@ public class MainActivity extends ComponentActivity {
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
     private WebView web;
     private Shop shop;
+    private Updater updater;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -64,6 +65,7 @@ public class MainActivity extends ComponentActivity {
         });
         shop = new Shop(this, web);
         web.addJavascriptInterface(shop, "Shop");
+        if (BuildConfig.UPDATES) web.addJavascriptInterface(updater = new Updater(this, web), "Updater");
         web.loadUrl(HOME);
 
         // back: closes the menu, then the opening screen, then leaves the app
@@ -77,5 +79,5 @@ public class MainActivity extends ComponentActivity {
 
     @Override protected void onResume() { super.onResume(); web.onResume(); shop.refresh(); }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { shop.close(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { shop.close(); if (updater != null) updater.close(); web.destroy(); super.onDestroy(); }
 }
