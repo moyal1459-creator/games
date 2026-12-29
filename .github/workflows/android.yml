@@ -28,6 +28,23 @@ jobs:
           path: |
             android/app/build/outputs/bundle/release/*.aab
             android/app/build/outputs/apk/debug/*.apk
+      - name: hand over the files on a temporary branch
+        if: always()
+        run: |
+          mkdir -p out && cp android/app/build/outputs/bundle/release/*.aab android/app/build/outputs/apk/debug/*.apk android/app/build/outputs/apk/release/*.apk out/ || true
+          cd out && git init -q -b build-output && git add -A
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "build of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" build-output
+  # the emulator's drawing sometimes falls over by itself, so three kinds of it are tried
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { include: [ { api: 34, gpu: swiftshader_indirect }, { api: 35, gpu: swangle_indirect }, { api: 33, gpu: guest } ] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: android/app/build/outputs }
       - name: emulator access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -36,7 +53,10 @@ jobs:
         timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -44,11 +64,4 @@ jobs:
           script: bash android/check.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: screens, path: screens }
-      - name: hand over the files on a temporary branch
-        if: always()
-        run: |
-          mkdir out && cp android/app/build/outputs/bundle/release/*.aab android/app/build/outputs/apk/debug/*.apk android/app/build/outputs/apk/release/*.apk out/ && cp -r screens out/ || true
-          cd out && git init -q -b build-output && git add -A
-          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "build of $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" build-output
+        with: { name: 'screens-${{ matrix.api }}-${{ matrix.gpu }}', path: screens }
