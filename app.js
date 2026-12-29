@@ -69,10 +69,17 @@ function myTurn(){return !S.over&&!turnDone()&&(isFree()||!isAI(S.turn))}
 
 /* ---------- throwing: each player throws from his own side ---------- */
 const mayThrow=side=>UI.game==='bg'&&!anim&&!isFree()&&!S.over&&!S.first&&!S.rolled&&S.turn===side;
-const throwBtn=side=>mayThrow(side)&&(!isAI(side)||UI.throwAi);
-function throwDice(side){if(!mayThrow(side))return;sel=null;hist=[];const n=BG.roll(S);
+const throwBtn=side=>mayThrow(side)&&(!isAI(side)||UI.throwAi||UI.real);
+function throwDice(side){if(!mayThrow(side))return;if(UI.real)return pad(side);sel=null;hist=[];const n=BG.roll(S);
  const st=store.get('tbl:dice')||[[0,0,0,0,0,0],[0,0,0,0,0,0]],got=[n.dice[0],n.dice[1]];for(const v of got)st[side][v-1]++;store.set('tbl:dice',st);
- commit(n,false)}
+ tally(n,side,got);commit(n,false)}
+/* what each player threw in this game: throws, pips (a double counts twice), doubles */
+function tally(n,side,[a,b]){const l=n.luck=n.luck||[[0,0,0],[0,0,0]];l[side][0]++;l[side][1]+=a===b?4*a:a+b;if(a===b)l[side][2]++}
+/* real dice from the table at home: the player taps what came out, for himself and for the computer */
+function pad(side){$('pad')?.remove();const o=el('div'),c=el('div','card','<h3>'+(isAI(side)?'הקוביות של המחשב':UI.mode==='ai'?'הקוביות שלך':'הקוביות של ה'+NAMES[side])+'</h3><p>'+(isAI(side)?'זרוק בשביל המחשב, והקש מה יצא':'זרוק על השולחן, והקש מה יצא')+'</p>'),got=[0,0];o.id='pad';if(faceOff()&&side!==lowSide())c.classList.add('turned180');
+ const ok=btn('זה מה שיצא',()=>{o.remove();if(!mayThrow(side))return;sel=null;hist=[];const n=clone(S);n.dice=got[0]===got[1]?Array(4).fill(got[0]):got.slice();BG.rolled(n);tally(n,side,got);sample(any('land'),.6);buzz(15);seen=String(n.roll);commit(n,false)},{pri:true,off:true});
+ [0,1].forEach(k=>{const r=el('div','faces');for(let v=1;v<7;v++){const b=btn('',()=>{got[k]=v;play('tap');r.querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i===v-1));ok.disabled=!(got[0]&&got[1])},{pressed:false});b.setAttribute('aria-label',(k?'קובייה שנייה: ':'קובייה ראשונה: ')+v);b.innerHTML=Array.from({length:9},(_,i)=>PIPS[v].includes(i)?'<i></i>':'<span></span>').join('');r.append(b)}c.append(r)});
+ const row=el('div','row');row.append(ok,btn('חזור',()=>o.remove()));c.append(row);o.append(c);$('box').append(o)}
 
 /* ---------- the computer thinks in a worker, so the screen never freezes ---------- */
 let worker=null,jobs=new Map(),jobId=0,aiTimer=0,aiRun=0,plan=null,thinking=false;
@@ -88,7 +95,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function stopAI(){clearTimeout(aiTimer);aiRun++;plan=null;thinking=false}
 function maybeAI(){clearTimeout(aiTimer);const run=++aiRun;thinking=false;if(UI.mode!=='ai'||S.over||S.first||pend||!$('home').hidden)return;const me=1-UI.human;
  if(UI.game==='bg'&&!S.rolled){ /* its throw: by the player's button, or by itself */
-  if(!UI.throwAi&&S.turn===me)aiTimer=setTimeout(()=>{if(run===aiRun)anim?maybeAI():throwDice(me)},700);return}
+  if(!UI.throwAi&&!UI.real&&S.turn===me)aiTimer=setTimeout(()=>{if(run===aiRun)anim?maybeAI():throwDice(me)},700);return}
  if(S.turn!==me)return;
  aiTimer=setTimeout(async()=>{if(run!==aiRun)return;if(anim)return maybeAI();
   try{
@@ -254,8 +261,8 @@ function drawDice(){for(const[v,side,i,spent]of table()){const q=spots(side),p=q
 const HANDP=['cup','half','open'],TONES=[['בהיר','#e9bfa4'],['טבעי','#d9a27f'],['שזוף','#bd8156'],['חום','#8d5636'],['כהה','#5c3524']],CLOTH=[['בורדו','#7c1626'],['כחול כהה','#1f2a45'],['שחור','#1c1c20'],['אפור','#7a7d84'],['ירוק','#1f4a35'],['חום בהיר','#a67c4e'],['שמנת','#e6dcc6'],['סגול','#4c2a6b']];
 const armOf=side=>{const h=(UI.hands||[])[side]||[];return[TONES[h[0]]?h[0]:1,CLOTH[h[1]]?h[1]:side]},armPic=(side,poses)=>{const[t,c]=armOf(side);return poses.map(p=>`<img src="tex/arm-${t}-${p}.webp" alt="">`).join('')+`<img src="tex/sleeve-${c}.webp" alt="">`},HAND=side=>armPic(side,HANDP);
 const ready=new Map(),readyHands=()=>[0,1].forEach(i=>{const[t,c]=armOf(i);for(const f of[...HANDP.map(p=>`arm-${t}-${p}`),'sleeve-'+c])if(!ready.has(f)){const m=new Image();m.src=`tex/${f}.webp`;ready.set(f,m)}}); /* loaded before the first throw */
-let armSide=0;function handBox(){const d=el('div','arm'),who=el('div','seg two'),nm=i=>UI.mode==='ai'?(isAI(i)?'המחשב':'אתה'):NAMES[i];[0,1].forEach(i=>who.append(btn(nm(i),()=>{armSide=i;menu()},{pressed:armSide===i})));
- const row=el('div','armrow'),pic=el('div','armpic',armPic(armSide,['open'])),col=el('div'),pick=(title,list,k)=>{const g=el('div','dots'+(list.length===5?' five':''));list.forEach(([n,c],j)=>{const b=btn('',()=>{const h=[armOf(0),armOf(1)];h[armSide][k]=j;UI.hands=h;saveUI();readyHands();play('move');menu()},{pressed:armOf(armSide)[k]===j});b.style.setProperty('--c',c);b.setAttribute('aria-label',title+': '+n);b.title=n;g.append(b)});col.append(el('div','armt',title+': <b>'+list[armOf(armSide)[k]][0]+'</b>'),g)};
+let armSide=0;function handBox(after=menu){const d=el('div','arm'),who=el('div','seg two'),nm=i=>UI.mode==='ai'?(isAI(i)?'המחשב':'אתה'):NAMES[i];[0,1].forEach(i=>who.append(btn(nm(i),()=>{armSide=i;after()},{pressed:armSide===i})));
+ const row=el('div','armrow'),pic=el('div','armpic',armPic(armSide,['open'])),col=el('div'),pick=(title,list,k)=>{const g=el('div','dots'+(list.length===5?' five':''));list.forEach(([n,c],j)=>{const b=btn('',()=>{const h=[armOf(0),armOf(1)];h[armSide][k]=j;UI.hands=h;saveUI();readyHands();play('move');after()},{pressed:armOf(armSide)[k]===j});b.style.setProperty('--c',c);b.setAttribute('aria-label',title+': '+n);b.title=n;g.append(b)});col.append(el('div','armt',title+': <b>'+list[armOf(armSide)[k]][0]+'</b>'),g)};
  pick('גוון העור',TONES,0);pick('צבע הבגד',CLOTH,1);row.append(pic,col);d.append(who,row);return d}
 function stopThrow(){anim=0;$('fx').replaceChildren()}
 const THROW=1750,LAND=1150;
@@ -314,7 +321,7 @@ function bars(){const low=lowSide(),sc=score(),on=active();
   b.innerHTML=`<span class="chip disc ${side?'k':'w'}"></span><div class="who"><b>${isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side]}</b>${took(side)}<div class="hint">${hint(side)}</div></div>`+(isFree()||!sc.some(Boolean)?'':`<div class="num">${sc[side]}${UI.game==='bg'&&UI.match?'/'+UI.match:''}<small>ניצחונות</small></div>`)+(clk?`<div class="time${clk[side]<=30?' low':''}" data-side="${side}">${mmss(clk[side])}</div>`:'');
   if(promo&&on===side){b.querySelectorAll('.num,.who,.time').forEach(x=>x.remove());b.classList.add('choose');for(const m of promo){const x=btn('',()=>{promo=null;move(Chess.play(S,m))});x.setAttribute('aria-label',PNAME[m.pr]);x.innerHTML=piece(m.pr,!side,'');b.append(x)}b.append(btn('✕',()=>{promo=null;render()}));continue}
   if(isFree())continue;
-  if(throwBtn(side)){const t=btn(isAI(side)?'זרוק ליריב':'זרוק קוביות',()=>throwDice(side),{pri:true});t.classList.add('throw');b.classList.add('mid');t.dataset.side=side;b.append(t)}
+  if(throwBtn(side)){const t=btn(UI.real?(isAI(side)?'הקש למחשב':'הקש קוביות'):isAI(side)?'זרוק ליריב':'זרוק קוביות',()=>throwDice(side),{pri:true});t.classList.add('throw');b.classList.add('mid');t.dataset.side=side;b.append(t)}
   if((mine||(pend&&on===side))&&canUndo()){const u=btn('↶ בטל',undo);u.setAttribute('aria-label','בטל מהלך');b.append(u)}
   if(turnDone()&&on===side)b.append(btn('סיום תור',endTurn,{pri:true}));
   else if(mine&&UI.game==='bg'&&S.rolled&&!BG.legal(S).length)b.append(btn('סיום תור',passTurn,{pri:true}));
@@ -326,6 +333,7 @@ function firstDie(side){const q=S.first;if(!q||!q.go||q.d[side]||spinning>=0)ret
  firstUI();if(spinning>=0)setTimeout(()=>{spinning=-1;if(S.first===q){buzz(12);firstUI()}},950)}
 function startWith(side){const n=clone(S);delete n.first;n.turn=side;commit(n,false)}
 function firstUI(){clearTimeout(firstTimer);const f=$('first'),q=UI.game==='bg'&&!isFree()&&!trial&&S.first;f.hidden=!q;if(!q){spinning=-1;return}
+ if(!q.go&&UI.real){const c=el('div','card','<h3>מי מתחיל?</h3><p>כל אחד זורק קובייה אחת על השולחן. למי יצא יותר?</p>'),r=el('div','row');[0,1].forEach(i=>r.append(btn(UI.mode==='ai'?(isAI(i)?'למחשב':'לי'):'ל'+NAMES[i],()=>startWith(i),{pri:true})));c.append(r);return f.replaceChildren(c)}
  if(!q.go){const c=el('div','card','<h3>מי מתחיל?</h3><p>כל שחקן מטיל קובייה אחת, והגבוה מתחיל.</p>'),r=el('div','row');r.append(btn('הטלה',()=>{q.go=true;save();firstUI()},{pri:true}),btn('הגרלה מהירה',()=>startWith(S.turn)));c.append(r);return f.replaceChildren(c)}
  const [a,b]=q.d,done=a&&b&&spinning<0,win=done&&a!==b?(a>b?0:1):-1,low=lowSide(),size=Math.round($('box').clientWidth*.17),zones=[1-low,low].map(side=>{
   const z=el('div','zone'+(win===side?' win':'')+(side!==low&&faceOff()?' turned180':'')),v=q.d[side],name=isAI(side)?'המחשב':UI.mode==='ai'?'אתה':NAMES[side];
@@ -339,8 +347,11 @@ function firstUI(){clearTimeout(firstTimer);const f=$('first'),q=UI.game==='bg'&
  if(spinning>=0)return;const later=(ms,fn)=>{firstTimer=setTimeout(()=>{if(S.first===q)fn()},ms)};
  if(win>=0)later(1700,()=>startWith(win));else if(done)later(1500,()=>{q.d=[0,0];save();firstUI()});
  else if(UI.mode==='ai'&&q.d[UI.human]&&!q.d[1-UI.human])later(500,()=>firstDie(1-UI.human))}
+function luckBox(){const l=UI.game==='bg'&&S.luck;if(!l||!l[0][0]||!l[1][0])return'';const nm=i=>UI.mode==='ai'?(isAI(i)?'המחשב':'אתה'):NAMES[i],o=UI.mode==='ai'?[UI.human,1-UI.human]:[0,1],a=o.map(i=>l[i][1]/l[i][0]),d=a[0]-a[1],who=o[d>0?0:1];
+ const say=Math.abs(d)<.35?'המזל היה כמעט שווה':(Math.abs(d)<1.2?'קצת יותר מזל בקוביות: ':'יותר מזל בקוביות: ')+nm(who);
+ return`<table class="luck"><tr><th>הקוביות במשחק</th><th>${nm(o[0])}</th><th>${nm(o[1])}</th></tr><tr><td>זריקות</td>${o.map(i=>`<td>${l[i][0]}</td>`).join('')}</tr><tr><td>ממוצע לזריקה</td>${a.map(v=>`<td>${v.toFixed(1)}</td>`).join('')}</tr><tr><td>דאבלים</td>${o.map(i=>`<td>${l[i][2]}</td>`).join('')}</tr></table><div class="say2">${say}</div>`}
 function result(){const r=$('result');r.hidden=!S.over||isFree()||!!pend||!!anim;if(r.hidden)return;
- const w=S.over.w,fin=matchWon()>=0,t=w<0?'תיקו':(UI.mode==='ai'?(w===UI.human?'ניצחת':'המחשב ניצח'):'ה'+NAMES[w]+' ניצח')+(fin?' בסדרה!':'!'),sc=score(),worth=UI.game==='bg'?BG.worth(S.over):1,c=el('div','card',`<h3>${t}</h3><p>${S.over.t}${worth>1?' שווה '+worth+' ניצחונות':''}<br>${NAMES[0]} ${sc[0]} · ${NAMES[1]} ${sc[1]}${UI.game==='bg'&&UI.match&&!fin?'<br>משחקים עד '+UI.match:''}</p>`),row=el('div','row');
+ const w=S.over.w,fin=matchWon()>=0,t=w<0?'תיקו':(UI.mode==='ai'?(w===UI.human?'ניצחת':'המחשב ניצח'):'ה'+NAMES[w]+' ניצח')+(fin?' בסדרה!':'!'),sc=score(),worth=UI.game==='bg'?BG.worth(S.over):1,c=el('div','card',`<h3>${t}</h3><p>${S.over.t}${worth>1?' שווה '+worth+' ניצחונות':''}<br>${NAMES[0]} ${sc[0]} · ${NAMES[1]} ${sc[1]}${UI.game==='bg'&&UI.match&&!fin?'<br>משחקים עד '+UI.match:''}</p>${luckBox()}`),row=el('div','row');
  if(faceOff()&&w===1-lowSide())c.classList.add('turned180');row.append(btn(fin?'סדרה חדשה':'משחק נוסף',newGame,{pri:true}),btn('מסך ראשי',home));c.append(row);r.replaceChildren(c)}
 
 function check(text,k){const l=el('label'),i=el('input');i.type='checkbox';i.checked=UI[k];l.append(i,text);
@@ -362,10 +373,11 @@ const extra=()=>UI.game==='bg'?['משחקים עד כמה ניצחונות','mat
 function extraButtons(after){const[,k,m]=extra();return Object.entries(m).map(([v,t])=>btn(t,()=>{if(UI[k]!==+v){UI[k]=+v;saveUI();if(k==='match')store.set('tbl:score:'+key(),[0,0]);else resetClk()}after()},{pressed:UI[k]===+v}))}
 function menu(){const x=isFree()?null:extra();$('extraBox').hidden=!x;if(x){$('extraTitle').textContent=x[0];$('extra').replaceChildren(...extraButtons(render))}
  $('games').replaceChildren(...seg(GAMES,'game',()=>drawer(false)));$('modes').replaceChildren(...seg(MODES,'mode',()=>drawer(false)));
- $('levelBox').hidden=UI.mode!=='ai';$('levels').replaceChildren(...seg(LEVELS,'level'));$('skins').replaceChildren(...skinButtons());$('armBox').hidden=UI.game!=='bg';if(UI.game==='bg')$('arm').replaceChildren(handBox());
+ $('levels').replaceChildren(...levelBtns());$('skins').replaceChildren(...skinButtons());$('armBox').hidden=UI.game!=='bg';if(UI.game==='bg')$('arm').replaceChildren(handBox());
  const o=[];
  if(UI.mode==='ai'){const g=el('div','seg two');g.append(...seg({0:'אני ב'+NAMES[0],1:'אני ב'+NAMES[1]},'human'));o.push(g);if(UI.game==='bg')o.push(check('אני זורק ליריב','throwAi'))}
  else o.push(check('יושבים אחד מול השני','face'),check('לוח חופשי, בלי חוקים','free'));
+ if(UI.game==='bg'&&!isFree())o.push(check('קוביות אמיתיות מהבית','real'));
  if(UI.game==='ck'&&!isFree())o.push(check('חובה לאכול','force'),check('מלכה מעופפת','fly'),check('אכילה אחורה','back'));
  o.push(check('צלילים','sound'),check('רטט','vib'),btn('אפס ניצחונות',()=>{store.set('tbl:score:'+key(),[0,0]);render()},{off:!score().some(Boolean)}),btn('מסך ראשי',()=>{drawer(false);home()}));if(Shop)o.push(btn('שחזור רכישות',()=>Shop.restore()));$('opts').replaceChildren(...o);
  $('diceBox').hidden=UI.game!=='bg';if(UI.game==='bg'&&!$('stats').querySelector('.res'))stats()}
@@ -394,12 +406,14 @@ function autoEnd(){clearTimeout(endTimer);if(anim||UI.game!=='bg'||isFree()||S.o
 const PIC={bg:()=>`<svg viewBox="0 0 100 100"><rect x="7" y="7" width="86" height="86" rx="3" style="fill:var(--b2);stroke:var(--g2)"/>${[0,1,2,3].map(i=>`<path d="M${11+i*20} 8h18l-9 46Z" fill="url(#pt${i%2?'A':'B'})" style="stroke:var(--g2)" stroke-width=".8"/>`).join('')}${[[20,83,0],[20,66,0],[80,83,1],[80,66,1],[80,49,1]].map(([x,y,s])=>`<circle cx="${x}" cy="${y}" r="9" fill="url(#d${s})" style="stroke:var(${s?'--kr':'--wr'})"/>`).join('')}<g transform="translate(37 60) rotate(-9)"><rect width="24" height="24" rx="5" fill="#fdf6e4" stroke="#b39a6b"/><g fill="#1d120c"><circle cx="6.5" cy="6.5" r="2.3"/><circle cx="17.5" cy="6.5" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="6.5" cy="17.5" r="2.3"/><circle cx="17.5" cy="17.5" r="2.3"/></g></g></svg>`,
  ch:()=>`<div style="position:absolute;inset:8% 22% 4% -6%">${piece('n',false,'')}</div><div style="position:absolute;inset:14% -8% -2% 24%">${piece('k',true,'')}</div>`,
  ck:()=>`<svg viewBox="0 0 100 100">${[0,1,2,3,4,5,6,7,8].map(i=>`<rect x="${7+i%3*28.700}" y="${7+Math.floor(i/3)*28.700}" width="28.7" height="28.7" style="fill:var(${i%2?'--w3':'--k2'})"/>`).join('')}${[[21.4,21.4,1],[78.7,21.4,1],[50,50,0],[21.4,78.7,0],[78.7,78.7,0]].map(([x,y,s])=>`<circle cx="${x}" cy="${y}" r="11.5" fill="url(#d${s})" style="stroke:var(${s?'--kr':'--wr'})" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="7" fill="none" style="stroke:var(${s?'--kr':'--wr'})"/>`).join('')}</svg>`};
+/* choosing a level also chooses to play against the computer */
+const levelBtns=after=>Object.entries(LEVELS).map(([v,t])=>btn(t,()=>{UI.level=+v;saveUI();if(UI.mode==='ai'){stopAI();render();maybeAI()}else change('mode','ai');if(after)after()},{pressed:UI.mode==='ai'&&UI.level===+v}));
 function home(){endTrial();stopAI();const h=$('home');h.hidden=false;const m=el('div','hm','<h1><bdi dir="ltr">3 win 1</bdi><small>שש-בש · שחמט · דמקה</small></h1>');
  const g=el('div','gcards');for(const k in GAMES){const b=btn('',()=>{change('game',k);home()},{pressed:UI.game===k});b.innerHTML=`<span class="pic">${PIC[k]()}</span>${GAMES[k]}`;g.append(b)}
  const box=(t,items,cls)=>{const d=el('div','',`<h2>${t}</h2>`),s=el('div',cls);s.append(...items);d.append(s);return d};
- m.append(g,box('עם מי משחקים',seg(MODES,'mode',home),'seg two'));if(UI.mode==='ai')m.append(box('רמת המחשב',seg(LEVELS,'level',home),'seg two'));if(extra()&&!isFree())m.append(box(extra()[0],extraButtons(home),'seg four'));
+ m.append(g,box('עם מי משחקים',seg(MODES,'mode',home),'seg two'));m.append(box('רמת המחשב',levelBtns(home),'seg two'));if(extra()&&!isFree())m.append(box(extra()[0],extraButtons(home),'seg four'));
  const sk=el('div');sk.id='skins';sk.append(...skinButtons());sk.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{if(!trial)home()}));const d=el('div','','<h2>עיצוב</h2>');d.append(sk);
- const on=(S.r||0)>0&&!S.over&&!(S.first&&UI.game==='bg'),go=btn(on?'המשך משחק':'התחל משחק',()=>{leaveHome();if(S.over)newGame();else{render();maybeAI()}},{pri:true});go.classList.add('go');m.append(d,go);
+ const on=(S.r||0)>0&&!S.over&&!(S.first&&UI.game==='bg'),go=btn(on?'המשך משחק':'התחל משחק',()=>{leaveHome();if(S.over)newGame();else{render();maybeAI()}},{pri:true});go.classList.add('go');m.append(d);if(UI.game==='bg'&&!isFree()){const kk=[['קוביות של המשחק',false],['קוביות אמיתיות',true]].map(([t,v])=>btn(t,()=>{UI.real=v;saveUI();home()},{pressed:!!UI.real===v}));m.append(box('קוביות',kk,'seg two'));if(UI.real)m.lastChild.append(el('p','say2','זורקים קוביות על השולחן בבית ומקישים מה יצא, גם בשביל המחשב'));m.append(box('היד שזורקת',[handBox(()=>{menu();home()})],''))}m.append(go);
  if(on)m.append(btn('משחק חדש מההתחלה',()=>{leaveHome();newGame()}));
  const top=h.scrollTop;h.replaceChildren(m);h.scrollTop=top}
 
