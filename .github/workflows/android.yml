@@ -35,12 +35,12 @@ jobs:
           cd out && git init -q -b build-output && git add -A
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "build of $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" build-output
-  # the emulator's drawing sometimes falls over by itself, so three kinds of it are tried
+  # swangle: the other ways of drawing make the emulator itself fall over
   try:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { include: [ { api: 34, gpu: swiftshader_indirect }, { api: 35, gpu: swangle_indirect }, { api: 33, gpu: guest } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { api: 35, gpu: swangle_indirect } ] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

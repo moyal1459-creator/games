@@ -18,7 +18,7 @@ const WebSocket = require('ws');
   await ok('sounds load', 'startAudio();for(let i=0;i<60&&Object.keys(bank).length<22;i++)await pause(200);return Object.keys(bank).length===22');
   await ok('computer answers in the background', 'const m=await ask({game:"ch",level:2,s:Chess.init(),o:{}});return !!m&&worker!==false&&!!worker');
   await ok('backgammon network', 'const s=BG.init();s.start=false;const[a,b]=BG.sides(s,0);return typeof await ask({game:"bg",level:3,s:{me:a,op:b,dice:[3,1]}})==="string"');
-  await ok('two checkers close a point', 'const s=BG.init();s.start=false;s.turn=0;s.rolled=true;s.dice=[4,2];const c=BG.closers(s).get(4);return !!c&&BG.play(BG.play(s,c[0]),c[1]).p[3]===2');
+  await ok('two checkers close a point', 'const s=BG.init();s.start=false;s.turn=0;s.rolled=true;s.dice=[4,2];const c=BG.pair(s,8,6).get(4);return !!c&&BG.play(BG.play(s,c[0]),c[1]).p[3]===2');
   await ok('hand pictures packed', 'const F=TONES.flatMap((_,i)=>HANDP.map(p=>`arm-${i}-${p}`)).concat(CLOTH.map((_,i)=>"sleeve-"+i));for(const f of F){const m=new Image();m.src=`tex/${f}.webp`;await m.decode();if(m.naturalWidth!==640)return f}return F.length===23');
   await ok('hand colours kept', 'UI.game="bg";UI.hands=[[3,6],[1,1]];saveUI();menu();return !!document.querySelector("#armBox img[src*=\\"arm-3\\"]")&&document.querySelectorAll("#armBox .dots button").length===13');
   await ok('throw with the new hand', 'leaveHome();S.first=null;S.dice=[5,3];S.used=[];S.turn=0;startThrow(0);await pause(400);const n=document.querySelectorAll(".hand img").length;await pause(1900);return n===4&&!anim');
