@@ -6,8 +6,8 @@ android {
         applicationId "com.threewinone.boardgames"
         minSdk 24
         targetSdk 36
-        versionCode 3      // must grow with every upload to Google Play
-        versionName "1.2"
+        versionCode 4      // must grow with every upload to Google Play
+        versionName "1.3"
         buildConfigField "boolean", "DEMO", "false"
     }
     buildFeatures { buildConfig true }
