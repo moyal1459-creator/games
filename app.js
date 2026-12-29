@@ -17,6 +17,11 @@ function endTrial(){if(!trial)return;UI.skin=trial.back;trial=null;skin();shopBa
 function shopBar(note){const b=$('shop');b.hidden=!trial;if(!trial)return;const p=prices['skin_'+trial.k],all=prices[ALL],r=el('div','row');
  if(p)r.append(btn('קנייה '+p,()=>Shop.buy('skin_'+trial.k),{pri:true}));if(all)r.append(btn('כל ענפי הספורט '+all,()=>Shop.buy(ALL)));
  r.append(btn('חזרה',()=>{endTrial();home()}));b.replaceChildren(el('div','say',note||(p?'תצוגה מקדימה: '+SKINS[trial.k][0]:'החנות לא זמינה כרגע')),r)}
+/* a newer version: only in the app that people install from the link. the phone side looks at the site, downloads the file and opens the installer */
+const Up=window.Updater||null;let newer=null,upNote='';
+window.updateFound=o=>{if(!Up||!(o.code>Up.version())||store.get('tbl:later')===o.code+':'+new Date().toDateString())return;newer=o;if(!$('home').hidden)home()};
+window.updateStep=(note,done)=>{upNote=done?'':note;const n=$('upnote');if(done)newer&&home();if(note&&done)setTimeout(()=>{const x=$('upnote');if(x)x.textContent=note});else if(n)n.textContent=note;const b=$('upgo');if(b)b.disabled=!done};
+function updateCard(){const c=el('section','newer','<div class="t">יש עדכון חדש</div>'),w=el('p');w.textContent=newer.what||'';const n=el('div','n');n.id='upnote';n.textContent=upNote;const r=el('div','row'),go=btn('עדכן עכשיו',()=>{updateStep('מתחיל להוריד...',false);Up.get()},{pri:true,off:!!upNote});go.id='upgo';r.append(go,btn('אחר כך',()=>{store.set('tbl:later',newer.code+':'+new Date().toDateString());newer=null;home()}));c.append(w,n,r);return c}
 /* called by the app when prices arrive or a purchase changes */
 window.shopChanged=note=>{owned=new Set(ask4('owned',[]));prices=ask4('prices',{});if(trial&&unlocked(trial.k)){trial=null;saveUI();play('win')}skin();shopBar(note);if(!$('home').hidden)home();else render()};
 
@@ -412,7 +417,7 @@ const levelBtns=after=>Object.entries(LEVELS).map(([v,t])=>btn(t,()=>{UI.level=+
 function home(){endTrial();stopAI();const h=$('home');h.hidden=false;const m=el('div','hm','<h1><bdi dir="ltr">3 win 1</bdi><small>שש-בש · שחמט · דמקה</small></h1>');
  const g=el('div','gcards');for(const k in GAMES){const b=btn('',()=>{change('game',k);home()},{pressed:UI.game===k});b.innerHTML=`<span class="pic">${PIC[k]()}</span>${GAMES[k]}`;g.append(b)}
  const box=(t,items,cls)=>{const d=el('div','',`<h2>${t}</h2>`),s=el('div',cls);s.append(...items);d.append(s);return d};
- m.append(g,box('עם מי משחקים',seg(MODES,'mode',home),'seg two'));m.append(box('רמת המחשב',levelBtns(home),'seg two'));if(extra()&&!isFree())m.append(box(extra()[0],extraButtons(home),'seg four'));
+ if(newer)m.append(updateCard());m.append(g,box('עם מי משחקים',seg(MODES,'mode',home),'seg two'));m.append(box('רמת המחשב',levelBtns(home),'seg two'));if(extra()&&!isFree())m.append(box(extra()[0],extraButtons(home),'seg four'));
  const sk=el('div');sk.id='skins';sk.append(...skinButtons());sk.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{if(!trial)home()}));const d=el('div','','<h2>עיצוב</h2>');d.append(sk);
  const on=(S.r||0)>0&&!S.over&&!(S.first&&UI.game==='bg'),go=btn(on?'המשך משחק':'התחל משחק',()=>{leaveHome();if(S.over)newGame();else{render();maybeAI()}},{pri:true});go.classList.add('go');m.append(d);if(UI.game==='bg'&&!isFree()){m.append(box('היד שזורקת',[handBox(()=>{menu();home()})],''),realChip(home))}m.append(go);
  if(on)m.append(btn('משחק חדש מההתחלה',()=>{leaveHome();newGame()}));
@@ -430,7 +435,7 @@ $('menu').onclick=()=>drawer(true);$('close').onclick=()=>drawer(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)});$('main').addEventListener('click',()=>drawer(false));
 Object.assign(UI,store.get('tbl:ui')||{});if(!UI.auto){UI.auto=1;UI.throwAi=false} /* once: the computer now throws its own dice */
 if(!GAMES[UI.game])UI.game='bg';if(!MODES[UI.mode])UI.mode='two';if(!LEVELS[UI.level])UI.level=2;UI.flip=false;
-skin();readyHands();load();home();
+skin();readyHands();load();home();if(Up)Up.check();
 let size='';new ResizeObserver(()=>{const b=$('stage'),k=b.clientWidth+'x'+b.clientHeight;if(k===size)return;size=k;if(anim)stopThrow();render();maybeAI()}).observe($('stage'));
 window.addEventListener('pagehide',()=>{store.set('tbl:time:'+key(),secs);if(clk)saveClk()});
 if(!Shop&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
