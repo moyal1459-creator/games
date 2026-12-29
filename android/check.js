@@ -22,6 +22,8 @@ const WebSocket = require('ws');
   await ok('hand pictures packed', 'const F=TONES.flatMap((_,i)=>HANDP.map(p=>`arm-${i}-${p}`)).concat(CLOTH.map((_,i)=>"sleeve-"+i));for(const f of F){const m=new Image();m.src=`tex/${f}.webp`;await m.decode();if(m.naturalWidth!==640)return f}return F.length===23');
   await ok('hand colours kept', 'UI.game="bg";UI.hands=[[3,6],[1,1]];saveUI();menu();return !!document.querySelector("#armBox img[src*=\\"arm-3\\"]")&&document.querySelectorAll("#armBox .dots button").length===13');
   await ok('throw with the new hand', 'leaveHome();S.first=null;S.dice=[5,3];S.used=[];S.turn=0;startThrow(0);await pause(400);const n=document.querySelectorAll(".hand img").length;await pause(1900);return n===4&&!anim');
+  await ok('several checkers out together', 'const s=BG.init();s.start=false;s.p=Array(24).fill(0);s.p[5]=2;s.p[4]=2;s.off=[11,0];s.p[20]=-15;s.turn=0;s.rolled=true;s.dice=[6,5];const m=BG.offAll(s,[5,6]);return !!m&&m.reduce((q,x)=>BG.play(q,x),s).off[0]===13');
+  await ok('dice to the coach', 'delete S.first;S.over=null;S.start=false;S.p=Array(24).fill(0);for(let i=0;i<6;i++)S.p[i]=2;S.p[10]=3;S.p[18]=-14;S.bar=[0,1];S.off=[0,0];S.turn=0;S.rolled=true;S.dice=[1,2];S.used=[1,2];UI.mode="two";render();passTurn();await pause(300);const a=S.turn===0&&!S.rolled&&!!document.querySelector("#coach");await pause(3300);return a&&!document.querySelector("#coach")');
   await ok('trial look', 'tryOn("foot");return UI.skin==="foot"&&!$("shop").hidden');
   await ok('layout fits', 'await pause(500);return document.documentElement.scrollWidth<=innerWidth&&$("shop").getBoundingClientRect().bottom<=innerHeight+1');
   ws.close();
