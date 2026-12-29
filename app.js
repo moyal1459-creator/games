@@ -245,8 +245,13 @@ function table(){if(!S.dice.length)return[];
  const dbl=S.dice.length===4,u=(S.used||[]).slice();return[0,1].map(i=>{const v=S.dice[i];let spent;if(dbl)spent=u.length>=(i+1)*2;else{const k=u.indexOf(v);spent=k>=0;if(spent)u.splice(k,1)}
   return[v,S.turn,i,spent]})}
 function drawDice(){for(const[v,side,i,spent]of table()){const q=spots(side),p=q.at[i],d=makeDie(v,q.size);d.classList.add('rest');d.style.transform=dieAt(p.x,p.y,0,p.r,0);if(spent)d.classList.add('spent');$('fx').append(d)}}
-const HANDP=['cup','half','open'],HAND=side=>HANDP.map(p=>`<img src="tex/arm-${side}-${p}.webp" alt="">`).join('');
-const HANDS=[0,1].flatMap(i=>HANDP.map(o=>{const m=new Image();m.src=`tex/arm-${i}-${o}.webp`;return m})); /* ready before the first throw */
+/* the throwing hand: each player's skin tone and sleeve. the sleeve is a layer of its own, the same for all three stages */
+const HANDP=['cup','half','open'],TONES=[['בהיר','#e9bfa4'],['טבעי','#d9a27f'],['שזוף','#bd8156'],['חום','#8d5636'],['כהה','#5c3524']],CLOTH=[['בורדו','#7c1626'],['כחול כהה','#1f2a45'],['שחור','#1c1c20'],['אפור','#7a7d84'],['ירוק','#1f4a35'],['חום בהיר','#a67c4e'],['שמנת','#e6dcc6'],['סגול','#4c2a6b']];
+const armOf=side=>{const h=(UI.hands||[])[side]||[];return[TONES[h[0]]?h[0]:1,CLOTH[h[1]]?h[1]:side]},armPic=(side,poses)=>{const[t,c]=armOf(side);return poses.map(p=>`<img src="tex/arm-${t}-${p}.webp" alt="">`).join('')+`<img src="tex/sleeve-${c}.webp" alt="">`},HAND=side=>armPic(side,HANDP);
+const ready=new Map(),readyHands=()=>[0,1].forEach(i=>{const[t,c]=armOf(i);for(const f of[...HANDP.map(p=>`arm-${t}-${p}`),'sleeve-'+c])if(!ready.has(f)){const m=new Image();m.src=`tex/${f}.webp`;ready.set(f,m)}}); /* loaded before the first throw */
+let armSide=0;function handBox(){const d=el('div','arm'),who=el('div','seg two'),nm=i=>UI.mode==='ai'?(isAI(i)?'המחשב':'אתה'):NAMES[i];[0,1].forEach(i=>who.append(btn(nm(i),()=>{armSide=i;menu()},{pressed:armSide===i})));
+ const row=el('div','armrow'),pic=el('div','armpic',armPic(armSide,['open'])),col=el('div'),pick=(title,list,k)=>{const g=el('div','dots'+(list.length===5?' five':''));list.forEach(([n,c],j)=>{const b=btn('',()=>{const h=[armOf(0),armOf(1)];h[armSide][k]=j;UI.hands=h;saveUI();readyHands();play('move');menu()},{pressed:armOf(armSide)[k]===j});b.style.setProperty('--c',c);b.setAttribute('aria-label',title+': '+n);b.title=n;g.append(b)});col.append(el('div','armt',title+': <b>'+list[armOf(armSide)[k]][0]+'</b>'),g)};
+ pick('גוון העור',TONES,0);pick('צבע הבגד',CLOTH,1);row.append(pic,col);d.append(who,row);return d}
 function stopThrow(){anim=0;$('fx').replaceChildren()}
 const THROW=1750,LAND=1150;
 function startThrow(side){const f=$('fx'),{w,h,low,size,at}=spots(side);if(!w)return;const id=anim=Math.random()+1;f.replaceChildren();
@@ -351,7 +356,7 @@ const extra=()=>UI.game==='bg'?['משחקים עד כמה ניצחונות','mat
 function extraButtons(after){const[,k,m]=extra();return Object.entries(m).map(([v,t])=>btn(t,()=>{if(UI[k]!==+v){UI[k]=+v;saveUI();if(k==='match')store.set('tbl:score:'+key(),[0,0]);else resetClk()}after()},{pressed:UI[k]===+v}))}
 function menu(){const x=isFree()?null:extra();$('extraBox').hidden=!x;if(x){$('extraTitle').textContent=x[0];$('extra').replaceChildren(...extraButtons(render))}
  $('games').replaceChildren(...seg(GAMES,'game',()=>drawer(false)));$('modes').replaceChildren(...seg(MODES,'mode',()=>drawer(false)));
- $('levelBox').hidden=UI.mode!=='ai';$('levels').replaceChildren(...seg(LEVELS,'level'));$('skins').replaceChildren(...skinButtons());
+ $('levelBox').hidden=UI.mode!=='ai';$('levels').replaceChildren(...seg(LEVELS,'level'));$('skins').replaceChildren(...skinButtons());$('armBox').hidden=UI.game!=='bg';if(UI.game==='bg')$('arm').replaceChildren(handBox());
  const o=[];
  if(UI.mode==='ai'){const g=el('div','seg two');g.append(...seg({0:'אני ב'+NAMES[0],1:'אני ב'+NAMES[1]},'human'));o.push(g);if(UI.game==='bg')o.push(check('אני זורק ליריב','throwAi'))}
  else o.push(check('יושבים אחד מול השני','face'),check('לוח חופשי, בלי חוקים','free'));
@@ -399,7 +404,7 @@ $('menu').onclick=()=>drawer(true);$('close').onclick=()=>drawer(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)});$('main').addEventListener('click',()=>drawer(false));
 Object.assign(UI,store.get('tbl:ui')||{});if(!UI.auto){UI.auto=1;UI.throwAi=false} /* once: the computer now throws its own dice */
 if(!GAMES[UI.game])UI.game='bg';if(!MODES[UI.mode])UI.mode='two';if(!LEVELS[UI.level])UI.level=2;UI.flip=false;
-skin();load();home();
+skin();readyHands();load();home();
 let size='';new ResizeObserver(()=>{const b=$('stage'),k=b.clientWidth+'x'+b.clientHeight;if(k===size)return;size=k;if(anim)stopThrow();render();maybeAI()}).observe($('stage'));
 window.addEventListener('pagehide',()=>{store.set('tbl:time:'+key(),secs);if(clk)saveClk()});
 if(!Shop&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
