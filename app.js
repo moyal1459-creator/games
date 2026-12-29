@@ -245,8 +245,8 @@ function table(){if(!S.dice.length)return[];
  const dbl=S.dice.length===4,u=(S.used||[]).slice();return[0,1].map(i=>{const v=S.dice[i];let spent;if(dbl)spent=u.length>=(i+1)*2;else{const k=u.indexOf(v);spent=k>=0;if(spent)u.splice(k,1)}
   return[v,S.turn,i,spent]})}
 function drawDice(){for(const[v,side,i,spent]of table()){const q=spots(side),p=q.at[i],d=makeDie(v,q.size);d.classList.add('rest');d.style.transform=dieAt(p.x,p.y,0,p.r,0);if(spent)d.classList.add('spent');$('fx').append(d)}}
-const HAND=side=>`<img src="tex/hand-${side}-0.webp" alt=""><img src="tex/hand-${side}-1.webp" alt="">`;
-const HANDS=[0,1].flatMap(i=>[0,1].map(o=>{const m=new Image();m.src=`tex/hand-${i}-${o}.webp`;return m})); /* ready before the first throw */
+const HANDP=['cup','half','open'],HAND=side=>HANDP.map(p=>`<img src="tex/arm-${side}-${p}.webp" alt="">`).join('');
+const HANDS=[0,1].flatMap(i=>HANDP.map(o=>{const m=new Image();m.src=`tex/arm-${i}-${o}.webp`;return m})); /* ready before the first throw */
 function stopThrow(){anim=0;$('fx').replaceChildren()}
 const THROW=1750,LAND=1150;
 function startThrow(side){const f=$('fx'),{w,h,low,size,at}=spots(side);if(!w)return;const id=anim=Math.random()+1;f.replaceChildren();
@@ -268,7 +268,8 @@ function startThrow(side){const f=$('fx'),{w,h,low,size,at}=spots(side);if(!w)re
   d.cube.animate([{transform:cubeAt(size,v,X,Y),offset:0},{transform:cubeAt(size,v,X*.5,Y*.5),offset:o(860)},{transform:cubeAt(size,v,X*.12,Y*.1),offset:o(LAND+lag)},{transform:cubeAt(size,v,X*.02,Y*.015),offset:o(LAND+164+lag),easing:'ease-out'},{transform:cubeAt(size,v,0,0),offset:o(LAND+262+lag)},{transform:cubeAt(size,v,0,0),offset:1}],{duration:T,fill:'both'});
   f.append(d)});
  f.prepend(hand);hand.animate(hk,{duration:T,fill:'both'});
- hand.children[0].animate([{opacity:1,offset:0},{opacity:1,offset:o(930)},{opacity:0,offset:o(975)},{opacity:0,offset:1}],{duration:T,fill:'both'});hand.children[1].animate([{opacity:0,offset:0},{opacity:0,offset:o(890)},{opacity:1,offset:o(935)},{opacity:1,offset:1}],{duration:T,fill:'both'});
+ /* the fingers open in three stages, each one covering the last before it goes */
+ const see=(i,k)=>hand.children[i].animate(k.map(([opacity,ms])=>({opacity,offset:o(ms)})),{duration:T,fill:'both'});see(0,[[1,0],[1,890],[0,925],[0,T]]);see(1,[[0,0],[0,850],[1,885],[1,945],[0,980],[0,T]]);see(2,[[0,0],[0,905],[1,945],[1,T]]);
  sample(any('shake'),.06);sample(any('land'),LAND/1000);setTimeout(()=>{if(anim===id)buzz([16,60,10])},LAND);
  setTimeout(()=>{if(anim!==id)return;anim=0;render();maybeAI()},T+30)}
 
