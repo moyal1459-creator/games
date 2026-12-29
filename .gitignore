@@ -7,3 +7,5 @@ android/fonts/
 *.aab
 *.apk
 node_modules/
+# the file offered on the install page
+!get/3-win-1.apk
