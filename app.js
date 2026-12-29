@@ -292,6 +292,7 @@ function hint(side){const on=active()===side,bg=UI.game==='bg';
  if(isFree())return'לוח חופשי';
  if(S.first)return'קובעים מי מתחיל';
  if(S.over&&!pend)return S.over.w<0?'תיקו':S.over.w===side?'ניצחון!':'';
+ if(!on&&bg&&!S.over&&BG.shut(S,side))return'קוביות למאמן';
  if(!on)return isAI(side)?'רמה: '+LEVELS[UI.level]:'ממתין';
  if(anim)return'הקוביות באוויר...';
  if(isAI(side))return bg&&!S.rolled&&UI.throwAi?'תורו':thinking?'חושב...':'משחק...';
@@ -381,7 +382,12 @@ function render(){layout();menu();clock();$('sub').textContent=GAMES[UI.game]+' 
  a.push(btn('סובב לוח',()=>{if(anim)return;UI.flip=!UI.flip;render()}),confirmBtn(isFree()?'מחדש':'משחק חדש',newGame));$('actions').replaceChildren(...a);
  autoEnd()}
 let endTimer=0;
-function passTurn(){if(anim||UI.game!=='bg'||!S.rolled||S.over||BG.legal(S).length)return;sel=null;hist=[];commit(BG.end(S),false)}
+function passTurn(){if(anim||UI.game!=='bg'||!S.rolled||S.over||BG.legal(S).length)return;sel=null;hist=[];let n=BG.end(S);const out=n.turn;
+ /* all six points are closed: the waiting player is skipped until one opens. the big sign comes once, afterwards only the words in the player's bar */
+ if(BG.shut(n,out)&&!BG.shut(n,1-out)){const again=S.coach===out;n=BG.end(n);n.coach=out;commit(n,false);if(!again)coach(out)}else{delete n.coach;commit(n,false)}}
+function coach(side){const b=$('box');b.querySelector('#coach')?.remove();const d=el('div','','<div class="plaque"><div class="big">קוביות למאמן!</div><div class="why">כל הבתים סגורים, '+(UI.mode==='ai'?(isAI(side)?'המחשב מחכה':'אתה מחכה'):NAMES[side]+' מחכה')+' בחוץ</div></div>');d.id='coach';d.setAttribute('role','status');
+ const w=b.clientWidth*.115;[6,5].forEach((v,i)=>{const h=el('div','cd c'+i),x=makeDie(v,w);h.style.width=h.style.height=w+'px';h.append(x);d.append(h);if(!calm())x.cube.animate([{transform:cubeAt(w,v,i?900:-900,i?-720:720)},{transform:cubeAt(w,v,-14,i?-18:18)}],{duration:1150,easing:'cubic-bezier(.12,.7,.25,1)',fill:'both'})});
+ b.append(d);play('check');buzz([30,50,30]);d.onclick=()=>d.remove();setTimeout(()=>{d.classList.add('go');setTimeout(()=>d.remove(),450)},2600)}
 function autoEnd(){clearTimeout(endTimer);if(anim||UI.game!=='bg'||isFree()||S.over||!S.rolled||BG.legal(S).length)return;const was=S;endTimer=setTimeout(()=>{if(S===was)passTurn()},isAI(S.turn)?(S.used.length?500:1500):2000)}
 
 /* ---------- opening screen ---------- */
