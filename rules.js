@@ -106,6 +106,8 @@ const BG={
   return out},
  /* one throw of both dice. every die is an independent draw, exactly 1/6 per face */
  roll(s){const n=clone(s),a=fairDie(),b=fairDie();n.dice=a===b?[a,a,a,a]:[a,b];return this.rolled(n)},
+ /* a checker on the bar in front of six closed points: no throw can bring it in */
+ shut(s,side){if(!s.bar[side])return false;for(let d=1;d<=6;d++)if(this.cnt(s,1-side,d)<2)return false;return true},
  /* turkish mars: the loser took nothing out and still has a checker on the bar or in the winner's home */
  stuck(s,l){if(s.bar[l])return true;for(let d=19;d<=24;d++)if(this.cnt(s,l,d))return true;return false},
  /* wins that a finished game is worth */
@@ -131,6 +133,8 @@ const BG={
   for(const a of this.legal(s)){if((a.f!==f1&&a.f!==f2)||!a.t||out.has(a.t)||this.cnt(s,s.turn,a.t))continue;
    const b=this.legal(this.play(s,a)).find(m=>m.t===a.t&&m.f===(a.f===f1?f2:f1));if(b)out.set(a.t,[a,b])}
   return out},
+ /* several checkers, from any places, that can all be taken out with the dice left: the single moves, or null */
+ offAll(s,list){if(!list.length)return[];for(const m of this.legal(s)){const i=m.t===0?list.indexOf(m.f):-1;if(i<0)continue;const rest=this.offAll(this.play(s,m),list.filter((_,j)=>j!==i));if(rest)return[m,...rest]}return null},
  /* every square one checker can reach with the dice left: destination -> list of single moves.
     fewest dice first; among equal paths, the one that does not hit on the way */
  reach(s,from){const out=new Map();let layer=[{st:s,at:from,path:[],hits:0}];
